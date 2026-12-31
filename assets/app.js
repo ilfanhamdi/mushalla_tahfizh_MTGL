@@ -9,7 +9,7 @@
   // Tempel URL Web App Google Apps Script (.../exec) di sini agar PWA di GitHub Pages
   // langsung terhubung ke Google Sheets Anda. Kosongkan ('') untuk mode demo lokal.
   if (typeof window.GAS_API_URL === 'undefined') {
-    window.GAS_API_URL = '';
+    window.GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzHz4lDl2NUgUU4bS-B7G5XZyK_NsA_VvYTGY1XcfsvvUiR4-Hmz9kz9FrD8elx1YXo5A/exec';
   }
 
   const THEME_KEY = 'mtgl_theme';
