@@ -68,7 +68,7 @@
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     App.applyTheme(App.getTheme());
-    if (App.API.isGAS()) {
+    if (App.API.isGAS() || App.API.isRemote()) {
       document.getElementById('demo-hint').style.display = 'none';
     }
 
