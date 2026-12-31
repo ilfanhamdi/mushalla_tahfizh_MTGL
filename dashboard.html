@@ -268,13 +268,15 @@
         }).join('')}
       `;
 
-      // Kehadiran stats
-      const absToday = (STATE.db.absensi || []).filter(a => a.tanggal === selDate && activeRombelIds.includes(String(a.id_rombel).trim().toLowerCase()));
+      // Kehadiran stats (normalize tanggal YYYY-MM-DD & case-insensitive IDs)
+      const normDate = v => String(v || '').trim().slice(0, 10);
+      const normId = v => String(v || '').trim().toLowerCase();
+      const absToday = (STATE.db.absensi || []).filter(a => normDate(a.tanggal) === selDate && activeRombelIds.includes(normId(a.id_rombel)));
       const total = activeSantri.length;
-      const hadir = absToday.filter(a => a.status_hadir === 'H').length;
-      const sakit = absToday.filter(a => a.status_hadir === 'S').length;
-      const izin = absToday.filter(a => a.status_hadir === 'I').length;
-      const alfa = absToday.filter(a => a.status_hadir === 'A').length;
+      const hadir = absToday.filter(a => String(a.status_hadir || '').trim().toUpperCase() === 'H').length;
+      const sakit = absToday.filter(a => String(a.status_hadir || '').trim().toUpperCase() === 'S').length;
+      const izin = absToday.filter(a => String(a.status_hadir || '').trim().toUpperCase() === 'I').length;
+      const alfa = absToday.filter(a => String(a.status_hadir || '').trim().toUpperCase() === 'A').length;
       const pctHadir = total > 0 ? Math.round((hadir / total) * 100) : 0;
 
       document.getElementById('hero-kpi-hadir').textContent = `${hadir}/${total} Santri`;
@@ -289,8 +291,8 @@
         subText: `${hadir} dari ${total} santri`
       });
 
-      // Setoran count
-      const setoranDate = (STATE.db.setoran || []).filter(s => s.tanggal === selDate && activeSantriIds.includes(String(s.id_santri).trim().toLowerCase()));
+      // Setoran count (normalized date + ID)
+      const setoranDate = (STATE.db.setoran || []).filter(s => normDate(s.tanggal) === selDate && activeSantriIds.includes(normId(s.id_santri)));
       document.getElementById('hero-kpi-setoran').textContent = `${setoranDate.length} Setoran`;
 
       // Alert Alfa 3x berturut-turut
@@ -329,22 +331,25 @@
       const { activeSantriIds, activeSantri } = getActiveContext();
       const selDate = STATE.selectedDate;
       const targetBaris = Number(STATE.pengaturan.target_baris_harian) || 7;
-      const setoranDate = (STATE.db.setoran || []).filter(s => s.tanggal === selDate && activeSantriIds.includes(s.id_santri));
+      const normDate = v => String(v || '').trim().slice(0, 10);
+      const normId = v => String(v || '').trim().toLowerCase();
+      const setoranDate = (STATE.db.setoran || []).filter(s => normDate(s.tanggal) === selDate && activeSantriIds.includes(normId(s.id_santri)));
       const area = document.getElementById('setoran-content-area');
 
       if (STATE.setoranTab === 'target') {
-        // Group baris per santri on selected date
+        // Group baris per santri on selected date (case-insensitive normalized keys)
         const map = {};
         activeSantri.forEach(s => {
-          map[s.id_santri] = { santri: s, baris: 0 };
+          map[normId(s.id_santri)] = { santri: s, baris: 0 };
         });
         setoranDate.forEach(st => {
-          if (!map[st.id_santri]) {
-            const s = (STATE.db.santri || []).find(x => x.id_santri === st.id_santri);
+          const key = normId(st.id_santri);
+          if (!map[key]) {
+            const s = (STATE.db.santri || []).find(x => normId(x.id_santri) === key);
             if (!s) return;
-            map[st.id_santri] = { santri: s, baris: 0 };
+            map[key] = { santri: s, baris: 0 };
           }
-          map[st.id_santri].baris += Number(st.jumlah_baris) || 0;
+          map[key].baris += Number(st.jumlah_baris) || 0;
         });
 
         const rows = Object.values(map)
@@ -490,15 +495,36 @@
       document.getElementById('cal-days-grid').innerHTML = html;
     }
 
-    // Boot
+    // Boot — render cards immediately, defer 3D init so returning Home feels instant!
     (async function init() {
       STATE.user = App.requireAuth('guru');
       if (!STATE.user) return;
       App.mountShell({ activePage: 'dashboard', role: 'guru', showOrbitToggle: true });
-      if (window.Diorama) window.Diorama.init('diorama-container', App.getTheme());
       updateSceneBadge('home');
 
-      App.showLoading('Memuat dashboard...');
+      window.addEventListener('mtgl:data-updated', ev => {
+        if (ev && ev.detail) {
+          STATE.db = ev.detail;
+          STATE.pengaturan = App.parsePengaturan(ev.detail.pengaturan);
+          renderAll();
+        }
+      });
+
+      const cached = (() => {
+        try { return JSON.parse(localStorage.getItem('mtgl_remote_cache_v2') || 'null'); } catch (e) { return null; }
+      })();
+      if (cached) {
+        STATE.db = cached;
+        STATE.pengaturan = App.parsePengaturan(cached.pengaturan);
+        renderAll();
+      } else {
+        App.showLoading('Memuat dashboard...');
+      }
+
+      setTimeout(() => {
+        if (window.Diorama) window.Diorama.init('diorama-container', App.getTheme());
+      }, 40);
+
       try {
         const res = await App.API.getInitialData(STATE.user);
         App.hideLoading();

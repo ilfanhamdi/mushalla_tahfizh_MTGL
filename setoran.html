@@ -19,17 +19,23 @@
       </div>
 
       <form class="hl-card" style="padding:22px;display:flex;flex-direction:column;gap:16px" onsubmit="submitSetoran(event)">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
           <div>
-            <label class="hl-label" for="st-santri">Pilih Santri (A–Z)</label>
-            <select id="st-santri" class="hl-select" required onchange="onSantriChange()">
-              <option value="">-- Pilih Santri --</option>
+            <label class="hl-label" for="st-rombel">Pilih Rombel</label>
+            <select id="st-rombel" class="hl-select" onchange="onRombelChange()">
+              <option value="Semua">Semua Rombel</option>
             </select>
           </div>
           <div>
             <label class="hl-label" for="st-tgl">Tanggal</label>
             <input type="date" id="st-tgl" class="hl-input" required>
           </div>
+        </div>
+        <div>
+          <label class="hl-label" for="st-santri">Pilih Santri (A–Z)</label>
+          <select id="st-santri" class="hl-select" required onchange="onSantriChange()">
+            <option value="">-- Pilih Santri --</option>
+          </select>
         </div>
 
         <div id="last-ziyadah-box" class="hl-card-subtle" style="display:none;padding:12px 14px;font-size:12.5px;border-color:rgba(16,185,129,0.35);background:var(--accent-emerald-soft)"></div>
@@ -248,6 +254,52 @@
       }
     }
 
+    const LAST_ROMBEL_KEY = 'mtgl_last_setoran_rombel';
+
+    function getMyRombels() {
+      return (S.db.rombel || []).filter(r =>
+        App.matchId(r.id_guru, S.user.id_user) ||
+        (S.user.username && String(r.nama_rombel || '').toLowerCase().includes(String(S.user.username).toLowerCase()))
+      );
+    }
+
+    function populateRombelsAndSantri() {
+      const myRombels = getMyRombels();
+      const rombelSel = document.getElementById('st-rombel');
+      const saved = localStorage.getItem(LAST_ROMBEL_KEY) || '';
+      rombelSel.innerHTML = `<option value="Semua">Semua Rombel</option>` +
+        myRombels.map(r => `<option value="${r.id_rombel}">${r.nama_rombel}</option>`).join('');
+      if (saved && (saved === 'Semua' || myRombels.some(r => App.matchId(r.id_rombel, saved)))) {
+        rombelSel.value = saved;
+      } else if (myRombels.length) {
+        rombelSel.value = myRombels[0].id_rombel;
+      }
+      onRombelChange();
+    }
+
+    function onRombelChange() {
+      const rombelSel = document.getElementById('st-rombel');
+      const chosen = rombelSel.value || 'Semua';
+      try { localStorage.setItem(LAST_ROMBEL_KEY, chosen); } catch (e) {}
+
+      const myRombels = getMyRombels();
+      const rIds = (chosen === 'Semua' ? myRombels : myRombels.filter(r => App.matchId(r.id_rombel, chosen)))
+        .map(r => String(r.id_rombel).trim().toLowerCase());
+      const mySantriIds = (S.db.rombel_santri || [])
+        .filter(rs => rIds.includes(String(rs.id_rombel).trim().toLowerCase()))
+        .map(rs => String(rs.id_santri).trim().toLowerCase());
+      const mySantri = (S.db.santri || []).filter(x =>
+        mySantriIds.includes(String(x.id_santri).trim().toLowerCase()) &&
+        String(x.status || '').trim().toLowerCase() === 'aktif'
+      );
+      const sel = document.getElementById('st-santri');
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">-- Pilih Santri (${mySantri.length}) --</option>` +
+        mySantri.map(x => `<option value="${x.id_santri}">${x.nama_lengkap}</option>`).join('');
+      if (prev && mySantri.some(x => App.matchId(x.id_santri, prev))) sel.value = prev;
+      else document.getElementById('last-ziyadah-box').style.display = 'none';
+    }
+
     (async function init() {
       S.user = App.requireAuth('guru');
       if (!S.user) return;
@@ -264,17 +316,7 @@
         S.db = res.data;
         S.pengaturan = App.parsePengaturan(res.data.pengaturan);
         document.getElementById('st-baris').value = S.pengaturan.target_baris_harian || 7;
-
-        const rIds = (S.db.rombel || [])
-          .filter(r => App.matchId(r.id_guru, S.user.id_user) || (S.user.username && String(r.nama_rombel || '').toLowerCase().includes(String(S.user.username).toLowerCase())))
-          .map(r => String(r.id_rombel).trim().toLowerCase());
-        const mySantriIds = (S.db.rombel_santri || [])
-          .filter(rs => rIds.includes(String(rs.id_rombel).trim().toLowerCase()))
-          .map(rs => String(rs.id_santri).trim().toLowerCase());
-        const mySantri = (S.db.santri || []).filter(x => mySantriIds.includes(String(x.id_santri).trim().toLowerCase()) && String(x.status || '').trim().toLowerCase() === 'aktif');
-        const sel = document.getElementById('st-santri');
-        sel.innerHTML = `<option value="">-- Pilih Santri --</option>` +
-          mySantri.map(x => `<option value="${x.id_santri}">${x.nama_lengkap}</option>`).join('');
+        populateRombelsAndSantri();
       }
     })();
   </script>
