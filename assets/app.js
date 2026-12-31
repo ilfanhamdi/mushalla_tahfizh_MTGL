@@ -9,7 +9,7 @@
   // Tempel URL Web App Google Apps Script (.../exec) di sini agar PWA di GitHub Pages
   // langsung terhubung ke Google Sheets Anda. Kosongkan ('') untuk mode demo lokal.
   if (typeof window.GAS_API_URL === 'undefined') {
-    window.GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzHz4lDl2NUgUU4bS-B7G5XZyK_NsA_VvYTGY1XcfsvvUiR4-Hmz9kz9FrD8elx1YXo5A/exec';
+    window.GAS_API_URL = '';
   }
 
   const THEME_KEY = 'mtgl_theme';
@@ -391,14 +391,36 @@
           return;
         }
         const db = loadLocalDB();
-        const exists = db.rombel_santri.some(rs => rs.id_rombel === idRombel && rs.id_santri === idSantri);
+        const exists = db.rombel_santri.some(rs => matchId(rs.id_santri, idSantri));
         if (exists) {
-          resolve({ success: false, message: 'Santri sudah ada di rombel ini.' });
+          resolve({ success: false, message: 'Santri sudah ada di salah satu rombel.' });
           return;
         }
         db.rombel_santri.push({ id_relasi: uid('RS'), id_rombel: idRombel, id_santri: idSantri });
         saveLocalDB(db);
         resolve({ success: true });
+      });
+    },
+
+    addSantriToRombelBulk(idRombel, ids) {
+      if (hasRemoteAPI()) return remoteCall('addSantriToRombelBulk', idRombel, ids).then(r => { clearRemoteCache(); return r; });
+      return new Promise((resolve, reject) => {
+        if (hasGAS()) {
+          google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).addSantriToRombelBulk(idRombel, ids);
+          return;
+        }
+        const db = loadLocalDB();
+        const existing = new Set(db.rombel_santri.map(rs => String(rs.id_santri).trim().toLowerCase()));
+        let added = 0;
+        (ids || []).forEach(idSantri => {
+          const k = String(idSantri).trim().toLowerCase();
+          if (!k || existing.has(k)) return;
+          existing.add(k);
+          db.rombel_santri.push({ id_relasi: uid('RS'), id_rombel: idRombel, id_santri: idSantri });
+          added++;
+        });
+        saveLocalDB(db);
+        resolve({ success: true, added });
       });
     },
 
