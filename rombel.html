@@ -28,7 +28,33 @@
 
   <div id="app-bottom-nav"></div>
 
-  <!-- Modal Detail Laporan Santri (Hadir + Tanggal + Ziyadah/Murajaah + Download CSV) -->
+  <!-- Modal Tambah Banyak Santri Sekaligus (Hanya Santri Aktif yang Belum Masuk Rombel Mana Pun) -->
+  <div id="modal-bulk-add" class="hl-modal-backdrop no-print">
+    <div class="hl-modal" style="max-width:560px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:var(--accent-amber);text-transform:uppercase">Pilih Banyak Sekaligus</div>
+          <h3 id="ba-title" style="margin:2px 0 0;font-size:18px;font-weight:800">Tambah Santri ke Rombel</h3>
+        </div>
+        <button type="button" class="hl-icon-btn" onclick="App.closeModal('modal-bulk-add')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input type="text" id="ba-search" class="hl-input" placeholder="Cari nama santri..." oninput="renderBulkAddList()" style="margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;cursor:pointer">
+          <input type="checkbox" id="ba-chk-all" onchange="toggleAllBulkAdd(this)" style="width:16px;height:16px;accent-color:var(--accent-blue-bright)">
+          Pilih Semua Tersedia (<span id="ba-avail-count">0</span>)
+        </label>
+        <span class="hl-badge badge-info" id="ba-selected-count">0 dipilih</span>
+      </div>
+      <div id="ba-list" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;padding-right:2px;margin-bottom:14px"></div>
+      <div style="display:flex;gap:10px">
+        <button type="button" class="hl-btn-ghost" style="flex:1" onclick="App.closeModal('modal-bulk-add')">Batal</button>
+        <button type="button" class="hl-btn-primary" style="flex:1.4" id="ba-submit-btn" onclick="submitBulkAdd()"><i class="fa-solid fa-check-double"></i> Masukkan Terpilih</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detail Laporan Santri (Per Minggu / Per Bulan / PDF Multi-Halaman) -->
   <div id="modal-detail-santri" class="hl-modal-backdrop no-print">
     <div class="hl-modal" style="max-width:680px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px">
@@ -62,12 +88,25 @@
   <script>
     const S = { user: null, db: null, activeRombelId: null };
 
-    async function refresh() {
-      const res = await App.API.getInitialData(S.user);
+    async function refresh(forceNetwork = false) {
+      const res = await App.API.getInitialData(S.user, { forceNetwork });
       if (res && res.success) {
         S.db = res.data;
         render();
       }
+    }
+
+    function getAssignedSantriSet() {
+      // Semua santri yang SUDAH masuk ke rombel mana pun (termasuk rombel guru lain!)
+      return new Set((S.db.rombel_santri || []).map(rs => String(rs.id_santri || '').trim().toLowerCase()));
+    }
+
+    function getUnassignedActiveSantri() {
+      const assigned = getAssignedSantriSet();
+      return (S.db.santri || []).filter(x =>
+        String(x.status || '').trim().toLowerCase() === 'aktif' &&
+        !assigned.has(String(x.id_santri || '').trim().toLowerCase())
+      );
     }
 
     function render() {
@@ -91,18 +130,16 @@
         return;
       }
 
-      const aktifSantri = (S.db.santri || []).filter(x => String(x.status || '').trim().toLowerCase() === 'aktif');
+      const availableSantri = getUnassignedActiveSantri();
       const memberIds = (S.db.rombel_santri || []).filter(rs => App.matchId(rs.id_rombel, activeRombel.id_rombel)).map(rs => String(rs.id_santri).trim().toLowerCase());
       const members = (S.db.santri || []).filter(x => memberIds.includes(String(x.id_santri).trim().toLowerCase()));
 
       panel.innerHTML = `
-        <form onsubmit="addSantri(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:16px">
-          <select id="rs-santri" class="hl-select" required style="flex:1 1 200px;min-width:0">
-            <option value="">+ Pilih santri aktif...</option>
-            ${aktifSantri.map(x => `<option value="${x.id_santri}">${x.nama_lengkap}</option>`).join('')}
-          </select>
-          <button type="submit" class="hl-btn-primary" style="flex:0 0 auto;white-space:nowrap"><i class="fa-solid fa-plus"></i> Masukkan</button>
-        </form>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:16px">
+          <button type="button" class="hl-btn-primary" style="flex:1;padding:12px 16px" onclick="openBulkAdd()">
+            <i class="fa-solid fa-user-plus"></i> Tambah Santri ke ${activeRombel.nama_rombel} (${availableSantri.length} belum punya rombel)
+          </button>
+        </div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;cursor:pointer">
@@ -379,19 +416,69 @@
       }
     }
 
-    function toggleAll(master) {
-      document.querySelectorAll('.chk-item').forEach(cb => cb.checked = master.checked);
+    function openBulkAdd() {
+      const r = (S.db.rombel || []).find(x => App.matchId(x.id_rombel, S.activeRombelId));
+      document.getElementById('ba-title').textContent = `Tambah Santri → ${r ? r.nama_rombel : 'Rombel'}`;
+      document.getElementById('ba-search').value = '';
+      document.getElementById('ba-chk-all').checked = false;
+      renderBulkAddList();
+      App.openModal('modal-bulk-add');
     }
 
-    async function addSantri(e) {
-      e.preventDefault();
-      const idSantri = document.getElementById('rs-santri').value;
-      if (!idSantri) return;
-      App.showLoading('Menambahkan santri...');
-      const res = await App.API.addSantriToRombel(S.activeRombelId, idSantri);
+    function renderBulkAddList() {
+      const q = String(document.getElementById('ba-search').value || '').trim().toLowerCase();
+      const list = getUnassignedActiveSantri().filter(x => !q || String(x.nama_lengkap || '').toLowerCase().includes(q));
+      document.getElementById('ba-avail-count').textContent = list.length;
+      const box = document.getElementById('ba-list');
+      if (!list.length) {
+        box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:12.5px;background:var(--bg-card-subtle);border-radius:14px">Semua santri aktif sudah masuk ke rombel (atau tidak cocok dengan pencarian).</div>`;
+      } else {
+        box.innerHTML = list.map(s => `
+          <label class="hl-card-subtle" style="padding:10px 12px;display:flex;align-items:center;gap:10px;cursor:pointer">
+            <input type="checkbox" class="ba-chk-item" value="${s.id_santri}" onchange="updateBulkAddCount()" style="width:16px;height:16px;flex-shrink:0;accent-color:var(--accent-blue-bright)">
+            <span style="font-size:13px;font-weight:700;line-height:1.3">${s.nama_lengkap}</span>
+          </label>`).join('');
+      }
+      updateBulkAddCount();
+    }
+
+    function toggleAllBulkAdd(master) {
+      document.querySelectorAll('.ba-chk-item').forEach(cb => cb.checked = master.checked);
+      updateBulkAddCount();
+    }
+
+    function updateBulkAddCount() {
+      const cnt = document.querySelectorAll('.ba-chk-item:checked').length;
+      document.getElementById('ba-selected-count').textContent = `${cnt} dipilih`;
+      document.getElementById('ba-submit-btn').innerHTML = `<i class="fa-solid fa-check-double"></i> Masukkan (${cnt})`;
+    }
+
+    async function submitBulkAdd() {
+      const ids = Array.from(document.querySelectorAll('.ba-chk-item:checked')).map(c => c.value);
+      if (!ids.length) { App.showToast('Pilih minimal 1 santri terlebih dahulu.', 'error'); return; }
+      App.showLoading(`Memasukkan ${ids.length} santri...`);
+      const res = await App.API.addSantriToRombelBulk(S.activeRombelId, ids);
       App.hideLoading();
-      if (res && res.success) { App.showToast('Santri ditambahkan ke rombel'); await refresh(); }
-      else App.showToast(res.message || 'Gagal', 'error');
+      if (res && res.success) {
+        // INSTANT UI UPDATE tanpa perlu refresh manual!
+        const existing = getAssignedSantriSet();
+        ids.forEach(id => {
+          if (!existing.has(String(id).trim().toLowerCase())) {
+            S.db.rombel_santri.push({ id_relasi: 'TMP_' + Date.now() + Math.random(), id_rombel: S.activeRombelId, id_santri: id });
+          }
+        });
+        App.closeModal('modal-bulk-add');
+        render();
+        App.showToast(`${ids.length} santri berhasil dimasukkan!`);
+        // Sinkronisasi balik di latar belakang
+        refresh(true).catch(() => {});
+      } else {
+        App.showToast((res && res.message) || 'Gagal memasukkan santri', 'error');
+      }
+    }
+
+    function toggleAll(master) {
+      document.querySelectorAll('.chk-item').forEach(cb => cb.checked = master.checked);
     }
 
     async function removeOne(idRombel, idSantri, nama) {
@@ -399,7 +486,12 @@
       App.showLoading('Mengeluarkan santri...');
       const res = await App.API.removeSantriFromRombel(idRombel, idSantri);
       App.hideLoading();
-      if (res && res.success) { App.showToast('Santri dikeluarkan'); await refresh(); }
+      if (res && res.success) {
+        S.db.rombel_santri = (S.db.rombel_santri || []).filter(rs => !(App.matchId(rs.id_rombel, idRombel) && App.matchId(rs.id_santri, idSantri)));
+        render();
+        App.showToast('Santri dikeluarkan');
+        refresh(true).catch(() => {});
+      }
     }
 
     async function removeSelected(idRombel) {
@@ -409,7 +501,13 @@
       App.showLoading('Mengeluarkan santri terpilih...');
       const res = await App.API.removeSelectedSantriFromRombel(idRombel, ids);
       App.hideLoading();
-      if (res && res.success) { App.showToast(`${ids.length} santri dikeluarkan`); await refresh(); }
+      if (res && res.success) {
+        const rmSet = new Set(ids.map(x => String(x).trim().toLowerCase()));
+        S.db.rombel_santri = (S.db.rombel_santri || []).filter(rs => !(App.matchId(rs.id_rombel, idRombel) && rmSet.has(String(rs.id_santri).trim().toLowerCase())));
+        render();
+        App.showToast(`${ids.length} santri dikeluarkan`);
+        refresh(true).catch(() => {});
+      }
     }
 
     async function clearAll(idRombel, nama) {
@@ -417,7 +515,12 @@
       App.showLoading('Mengosongkan rombel...');
       const res = await App.API.clearRombelSantri(idRombel);
       App.hideLoading();
-      if (res && res.success) { App.showToast('Rombel dikosongkan'); await refresh(); }
+      if (res && res.success) {
+        S.db.rombel_santri = (S.db.rombel_santri || []).filter(rs => !App.matchId(rs.id_rombel, idRombel));
+        render();
+        App.showToast('Rombel dikosongkan');
+        refresh(true).catch(() => {});
+      }
     }
 
     (async function init() {

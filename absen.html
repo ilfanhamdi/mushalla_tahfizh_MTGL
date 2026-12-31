@@ -18,7 +18,26 @@
           <div style="font-size:11.5px;font-weight:700;color:var(--accent-amber);text-transform:uppercase;letter-spacing:0.08em">Presensi Pertemuan</div>
           <h1 style="margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Absensi Cepat <span class="font-editorial" style="color:var(--text-secondary)">Harian</span></h1>
         </div>
-        <input type="date" id="abs-tanggal" class="hl-input" style="width:auto;min-width:165px" onchange="renderList()">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="date" id="abs-tanggal" class="hl-input" style="width:auto;min-width:155px" onchange="renderList()">
+          <button type="button" id="btn-toggle-laporan" class="hl-btn-ghost" style="padding:10px 14px;white-space:nowrap" onclick="toggleLaporan()">
+            <i class="fa-regular fa-calendar-check"></i> Laporan
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel Laporan Kalender 1 Bulan per Rombel -->
+      <div id="abs-laporan-panel" class="hl-card" style="display:none;padding:18px;margin-bottom:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <button type="button" class="hl-icon-btn" style="width:32px;height:32px;flex:0 0 32px" onclick="shiftLapMonth(-1)"><i class="fa-solid fa-chevron-left" style="font-size:11px"></i></button>
+          <div style="font-size:14px;font-weight:800" id="lap-month-title">-</div>
+          <button type="button" class="hl-icon-btn" style="width:32px;height:32px;flex:0 0 32px" onclick="shiftLapMonth(1)"><i class="fa-solid fa-chevron-right" style="font-size:11px"></i></button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:10.5px;font-weight:700;color:var(--text-muted);margin-bottom:4px">
+          <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+        </div>
+        <div id="lap-cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:14px"></div>
+        <div id="lap-detail-box" style="display:flex;flex-direction:column;gap:12px"></div>
       </div>
 
       <div id="rombel-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
@@ -42,7 +61,105 @@
 
   <script src="assets/app.js"></script>
   <script>
-    const S = { user: null, db: null, activeRombelId: null };
+    const S = {
+      user: null,
+      db: null,
+      activeRombelId: null,
+      showLaporan: false,
+      lapYear: new Date().getFullYear(),
+      lapMonth: new Date().getMonth(),
+      lapDate: App.todayISO()
+    };
+
+    function toggleLaporan() {
+      S.showLaporan = !S.showLaporan;
+      document.getElementById('abs-laporan-panel').style.display = S.showLaporan ? 'block' : 'none';
+      const btn = document.getElementById('btn-toggle-laporan');
+      btn.className = S.showLaporan ? 'hl-btn-primary' : 'hl-btn-ghost';
+      btn.style.padding = '10px 14px';
+      if (S.showLaporan) renderLaporanCalendar();
+    }
+
+    function shiftLapMonth(delta) {
+      S.lapMonth += delta;
+      if (S.lapMonth < 0) { S.lapMonth = 11; S.lapYear--; }
+      if (S.lapMonth > 11) { S.lapMonth = 0; S.lapYear++; }
+      renderLaporanCalendar();
+    }
+
+    function selectLapDate(iso) {
+      S.lapDate = iso;
+      renderLaporanCalendar();
+    }
+
+    function renderLaporanCalendar() {
+      if (!S.db) return;
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      document.getElementById('lap-month-title').textContent = `${monthNames[S.lapMonth]} ${S.lapYear}`;
+      const normDate = v => String(v || '').trim().slice(0, 10);
+      const normId = v => String(v || '').trim().toLowerCase();
+
+      const myRombels = getMyRombels();
+      const myRombelIds = myRombels.map(r => normId(r.id_rombel));
+      const allMyAbs = (S.db.absensi || []).filter(a => myRombelIds.includes(normId(a.id_rombel)));
+      const activeDates = new Set(allMyAbs.map(a => normDate(a.tanggal)));
+
+      const firstDay = new Date(S.lapYear, S.lapMonth, 1).getDay();
+      const dim = new Date(S.lapYear, S.lapMonth + 1, 0).getDate();
+      const todayStr = App.todayISO();
+      let html = '<div></div>'.repeat(firstDay);
+      for (let d = 1; d <= dim; d++) {
+        const iso = `${S.lapYear}-${String(S.lapMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isSel = iso === S.lapDate;
+        const isTod = iso === todayStr;
+        const hasData = activeDates.has(iso);
+        html += `<button type="button" class="cal-day-btn ${isSel ? 'is-selected' : (isTod ? 'is-today' : '')}" onclick="selectLapDate('${iso}')">
+          <span>${d}</span>${hasData ? '<span class="cal-dot"></span>' : ''}
+        </button>`;
+      }
+      document.getElementById('lap-cal-grid').innerHTML = html;
+
+      // Render detail breakdown per Rombel pada tanggal terpilih
+      const dayAbs = allMyAbs.filter(a => normDate(a.tanggal) === S.lapDate);
+      const box = document.getElementById('lap-detail-box');
+      const stMeta = {
+        H: { lbl: 'Hadir', cls: 'badge-ok' },
+        S: { lbl: 'Sakit', cls: 'badge-warn' },
+        I: { lbl: 'Izin',  cls: 'badge-info' },
+        A: { lbl: 'Alfa',  cls: 'badge-danger' }
+      };
+
+      if (!dayAbs.length) {
+        box.innerHTML = `<div class="hl-card-subtle" style="padding:18px;text-align:center;font-size:12.5px;color:var(--text-muted)">Belum ada absensi pada ${App.formatTanggalIndo(S.lapDate)}.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div style="font-size:12.5px;font-weight:800;color:var(--accent-amber)">Absensi ${App.formatTanggalIndo(S.lapDate)}</div>
+        ${myRombels.map(r => {
+          const rows = dayAbs.filter(a => normId(a.id_rombel) === normId(r.id_rombel));
+          if (!rows.length) return '';
+          return `
+            <div class="hl-card-subtle" style="padding:12px">
+              <div style="font-size:13px;font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+                <span>${r.nama_rombel}</span>
+                <span class="hl-badge badge-info">${rows.length} santri</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px">
+                ${rows.map(a => {
+                  const s = (S.db.santri || []).find(x => normId(x.id_santri) === normId(a.id_santri));
+                  const code = String(a.status_hadir || 'H').trim().toUpperCase();
+                  const m = stMeta[code] || stMeta.H;
+                  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;background:var(--bg-elevated);font-size:12.5px">
+                    <span style="font-weight:600">${s ? s.nama_lengkap : a.id_santri}</span>
+                    <span class="hl-badge ${m.cls}">${m.lbl}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>`;
+        }).join('')}
+      `;
+    }
 
     function getMyRombels() {
       return (S.db.rombel || []).filter(r =>
