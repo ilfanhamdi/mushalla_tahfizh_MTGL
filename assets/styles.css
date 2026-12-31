@@ -119,6 +119,35 @@ html, body {
   color: var(--accent-amber);
 }
 
+/* Brand Logo adaptation for Siang / Malam */
+.brand-logo {
+  height: 28px;
+  width: auto;
+  display: inline-block;
+  vertical-align: middle;
+  transition: filter 0.3s ease;
+}
+[data-theme="dark"] .brand-logo {
+  filter: brightness(1.38) saturate(1.15);
+}
+
+/* Read-only Pengurus banner & lock */
+.readonly-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 9999px;
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+body.is-readonly .admin-edit-only {
+  display: none !important;
+}
+
 /* ===== Cards ===== */
 .hl-card {
   background: var(--bg-card);

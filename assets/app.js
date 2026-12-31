@@ -9,7 +9,7 @@
   // Tempel URL Web App Google Apps Script (.../exec) di sini agar PWA di GitHub Pages
   // langsung terhubung ke Google Sheets Anda. Kosongkan ('') untuk mode demo lokal.
   if (typeof window.GAS_API_URL === 'undefined') {
-    window.GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzHz4lDl2NUgUU4bS-B7G5XZyK_NsA_VvYTGY1XcfsvvUiR4-Hmz9kz9FrD8elx1YXo5A/exec';
+    window.GAS_API_URL = '';
   }
 
   const THEME_KEY = 'mtgl_theme';
@@ -101,7 +101,8 @@
       users: [
         { id_user: 'U001', nama: 'Admin Labuang', username: 'admin', password: '123', role: 'admin' },
         { id_user: 'U002', nama: 'Ustadz Ilfan', username: 'ilfan', password: '123', role: 'guru' },
-        { id_user: 'U003', nama: 'Ustadzah Sabrina', username: 'sabrina', password: '123', role: 'guru' }
+        { id_user: 'U003', nama: 'Ustadzah Sabrina', username: 'sabrina', password: '123', role: 'guru' },
+        { id_user: 'U004', nama: 'Pengurus Lembaga', username: 'pengurus', password: '123', role: 'pengurus' }
       ],
       santri: [
         { id_santri: 'S001', nama_lengkap: 'Ahmad Fathir Al-Ghifari', ttl: 'Labuang, 14 Mar 2014', nama_ayah: 'H. Rahmat', nama_ibu: 'Siti Aminah', no_wa_ortu: '6281234567801', jumlah_hafalan: '3', detail_juz: '30, 29, 1', tahun_masuk: '2025', status: 'Aktif' },
@@ -603,18 +604,32 @@
   }
 
   // ===== Header & Floating Bottom Pill Navigation =====
+  function isReadOnly() {
+    const u = getUser();
+    return !!(u && u.role === 'pengurus');
+  }
+
   function mountShell({ activePage, role = 'guru', showOrbitToggle = false }) {
     applyTheme(getTheme());
     ensureOverlays();
+
+    const user = getUser();
+    const effRole = (user && user.role) || role;
+    const isAdminLike = effRole === 'admin' || effRole === 'pengurus';
+    const readonly = effRole === 'pengurus';
+    if (document.body) {
+      document.body.classList.toggle('is-readonly', readonly);
+    }
 
     const headerMount = document.getElementById('app-header');
     if (headerMount) {
       headerMount.innerHTML = `
         <header class="hl-header no-print">
-          <a href="${role === 'admin' ? 'dashboard_admin.html' : 'dashboard.html'}" class="wordmark" style="text-decoration:none">
-            <span>TAHFIZH</span><span class="wordmark-accent"><i class="fa-solid fa-mosque"></i></span><span>LABUANG</span>
+          <a href="${isAdminLike ? 'dashboard_admin.html' : 'dashboard.html'}" class="wordmark" style="text-decoration:none">
+            <span>TAHFIZH</span><img src="assets/logo.svg" alt="Logo Labuang" class="brand-logo"><span>LABUANG</span>
           </a>
           <div class="hl-header-right">
+            ${readonly ? `<span class="readonly-banner" title="Akun Pengurus: hanya dapat melihat & mengunduh laporan"><i class="fa-regular fa-eye"></i><span>Lihat Saja</span></span>` : ''}
             <span class="hl-clock" id="hl-live-clock">--:--</span>
             ${showOrbitToggle ? `
               <button type="button" class="hl-icon-btn ring-active" id="orbit-toggle-btn" title="Putar otomatis kamera 3D">
@@ -635,7 +650,7 @@
 
     const navMount = document.getElementById('app-bottom-nav');
     if (navMount) {
-      const items = role === 'admin'
+      const items = isAdminLike
         ? [
             { id: 'dashboard_admin', href: 'dashboard_admin.html', label: 'Dashboard' },
             { id: 'santri_admin', href: 'santri_admin.html', label: 'Santri' },
@@ -813,6 +828,7 @@
     getInitials,
     sortSantriAZ,
     escHtml,
+    isReadOnly,
     openModal,
     closeModal
   };

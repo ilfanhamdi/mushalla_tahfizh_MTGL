@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="116" fill="#0a0a0c"/>
-  <rect x="28" y="28" width="456" height="456" rx="94" fill="#121316" stroke="#f59e0b" stroke-width="6" stroke-opacity="0.45"/>
-  <!-- Dome & Mihrab emblem -->
-  <path d="M256 122c-16 24-78 58-78 118v122h156V240c0-60-62-94-78-118z" fill="#0f766e" stroke="#f59e0b" stroke-width="10"/>
-  <path d="M256 196a38 38 0 1 0 32 58 28 28 0 1 1-32-58z" fill="#fbbf24"/>
-  <!-- Open Quran base -->
-  <path d="M138 362q58-22 118 0q60-22 118 0v28q-58-20-118 2q-60-22-118-2z" fill="#fef3c7" stroke="#d97706" stroke-width="6"/>
-  <!-- Subtle minaret accents -->
-  <rect x="122" y="220" width="24" height="122" rx="10" fill="#1f2937" stroke="#f59e0b" stroke-width="5"/>
-  <rect x="366" y="220" width="24" height="122" rx="10" fill="#1f2937" stroke="#f59e0b" stroke-width="5"/>
-  <circle cx="134" cy="206" r="10" fill="#fbbf24"/>
-  <circle cx="378" cy="206" r="10" fill="#fbbf24"/>
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="#121316" stroke="#7fc241" stroke-width="6" stroke-opacity="0.45"/>
+  <g transform="translate(86, 86) scale(1.42)">
+    <path d="M122 10a10 10 0 1 0 8 15 7.6 7.6 0 1 1-8-15z" fill="#7fc241"/>
+    <path d="M120 26v14" stroke="#7fc241" stroke-width="5" stroke-linecap="round"/>
+    <path d="M84 96C80 68 106 54 120 34c14 20 40 34 36 62-4-24-24-34-36-50-12 16-32 26-36 50z" fill="#7fc241"/>
+    <path d="M52 134L70 64c2 22 18 32 36 35L120 56l14 43c18-3 34-13 36-35l18 70-26 6c8-18 10-34 8-48-8 10-20 18-32 20l14 26-10 4-22-36-22 36-10-4 14-26c-12-2-24-10-32-20-2 14 0 30 8 48l-26-6z" fill="#16a34a"/>
+    <path d="M60 144q30 6 60 22q30-16 60-22l-4 10q-28 6-56 20q-28-14-56-20z" fill="#7fc241"/>
+    <path d="M58 190q32-24 62-24t62 24q-32-16-62-16t-62 16z" fill="#16a34a"/>
+    <path d="M76 164l44 20 44-20-8 12-36 16-36-16z" fill="#16a34a"/>
+  </g>
 </svg>
