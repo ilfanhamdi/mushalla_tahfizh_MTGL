@@ -40,34 +40,37 @@
     }
 
     function render() {
-      const myRombels = (S.db.rombel || []).filter(r => r.id_guru === S.user.id_user);
-      if (myRombels.length && (!S.activeRombelId || !myRombels.some(r => r.id_rombel === S.activeRombelId))) {
+      const myRombels = (S.db.rombel || []).filter(r =>
+        App.matchId(r.id_guru, S.user.id_user) ||
+        (S.user.username && String(r.nama_rombel || '').toLowerCase().includes(String(S.user.username).toLowerCase()))
+      );
+      if (myRombels.length && (!S.activeRombelId || !myRombels.some(r => App.matchId(r.id_rombel, S.activeRombelId)))) {
         S.activeRombelId = myRombels[0].id_rombel;
       }
 
       document.getElementById('rombel-tabs').innerHTML = myRombels.map(r => {
-        const cnt = (S.db.rombel_santri || []).filter(rs => rs.id_rombel === r.id_rombel).length;
-        return `<button type="button" class="filter-pill ${S.activeRombelId === r.id_rombel ? 'active' : ''}" onclick="S.activeRombelId='${r.id_rombel}'; render();">${r.nama_rombel} (${cnt})</button>`;
+        const cnt = (S.db.rombel_santri || []).filter(rs => App.matchId(rs.id_rombel, r.id_rombel)).length;
+        return `<button type="button" class="filter-pill ${App.matchId(S.activeRombelId, r.id_rombel) ? 'active' : ''}" onclick="S.activeRombelId='${r.id_rombel}'; render();">${r.nama_rombel} (${cnt})</button>`;
       }).join('');
 
       const panel = document.getElementById('rombel-panel');
-      const activeRombel = myRombels.find(r => r.id_rombel === S.activeRombelId);
+      const activeRombel = myRombels.find(r => App.matchId(r.id_rombel, S.activeRombelId));
       if (!activeRombel) {
         panel.innerHTML = `<div style="text-align:center;padding:30px;color:var(--text-muted)">Admin belum menugaskan rombel untuk Anda.</div>`;
         return;
       }
 
-      const aktifSantri = (S.db.santri || []).filter(x => x.status === 'Aktif');
-      const memberIds = (S.db.rombel_santri || []).filter(rs => rs.id_rombel === activeRombel.id_rombel).map(rs => rs.id_santri);
-      const members = (S.db.santri || []).filter(x => memberIds.includes(x.id_santri));
+      const aktifSantri = (S.db.santri || []).filter(x => String(x.status || '').trim().toLowerCase() === 'aktif');
+      const memberIds = (S.db.rombel_santri || []).filter(rs => App.matchId(rs.id_rombel, activeRombel.id_rombel)).map(rs => String(rs.id_santri).trim().toLowerCase());
+      const members = (S.db.santri || []).filter(x => memberIds.includes(String(x.id_santri).trim().toLowerCase()));
 
       panel.innerHTML = `
-        <form onsubmit="addSantri(event)" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
-          <select id="rs-santri" class="hl-select" required style="flex:1;min-width:200px">
-            <option value="">+ Pilih santri aktif untuk dimasukkan ke ${activeRombel.nama_rombel}...</option>
+        <form onsubmit="addSantri(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:16px">
+          <select id="rs-santri" class="hl-select" required style="flex:1 1 200px;min-width:0">
+            <option value="">+ Pilih santri aktif...</option>
             ${aktifSantri.map(x => `<option value="${x.id_santri}">${x.nama_lengkap}</option>`).join('')}
           </select>
-          <button type="submit" class="hl-btn-primary">Masukkan</button>
+          <button type="submit" class="hl-btn-primary" style="flex:0 0 auto;white-space:nowrap"><i class="fa-solid fa-plus"></i> Masukkan</button>
         </form>
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
@@ -76,8 +79,8 @@
             Pilih Semua (${members.length})
           </label>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="hl-btn-ghost" onclick="removeSelected('${activeRombel.id_rombel}')"><i class="fa-solid fa-user-minus"></i> Hapus Terpilih</button>
-            <button type="button" class="hl-btn-danger" onclick="clearAll('${activeRombel.id_rombel}','${activeRombel.nama_rombel}')"><i class="fa-solid fa-trash-can"></i> Kosongkan Rombel</button>
+            <button type="button" class="hl-btn-ghost" style="padding:7px 12px;font-size:12px" onclick="removeSelected('${activeRombel.id_rombel}')"><i class="fa-solid fa-user-minus"></i> Hapus Terpilih</button>
+            <button type="button" class="hl-btn-danger" style="padding:7px 12px;font-size:12px" onclick="clearAll('${activeRombel.id_rombel}','${activeRombel.nama_rombel.replace(/'/g, "\\'")}')"><i class="fa-solid fa-trash-can"></i> Kosongkan</button>
           </div>
         </div>
 
@@ -85,12 +88,12 @@
           ${members.length === 0
             ? `<div style="text-align:center;padding:28px;color:var(--text-muted);background:var(--bg-card-subtle);border-radius:16px">Belum ada santri di rombel ini.</div>`
             : members.map(m => `
-              <div class="hl-card-subtle" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">
-                <label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1">
-                  <input type="checkbox" class="chk-item" value="${m.id_santri}" style="width:16px;height:16px;accent-color:var(--accent-blue-bright)">
-                  <span style="font-weight:700;font-size:13.5px">${m.nama_lengkap}</span>
+              <div class="hl-card-subtle" style="padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap">
+                <label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;min-width:0">
+                  <input type="checkbox" class="chk-item" value="${m.id_santri}" style="width:16px;height:16px;flex-shrink:0;accent-color:var(--accent-blue-bright)">
+                  <span style="font-weight:700;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word">${m.nama_lengkap}</span>
                 </label>
-                <button type="button" class="hl-btn-danger" style="padding:6px 12px" onclick="removeOne('${activeRombel.id_rombel}','${m.id_santri}','${m.nama_lengkap.replace(/'/g, "\\'")}')">
+                <button type="button" class="hl-btn-danger" style="padding:6px 11px;font-size:11.5px;flex-shrink:0" onclick="removeOne('${activeRombel.id_rombel}','${m.id_santri}','${m.nama_lengkap.replace(/'/g, "\\'")}')">
                   <i class="fa-solid fa-xmark"></i> Hapus
                 </button>
               </div>

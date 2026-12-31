@@ -35,24 +35,24 @@
         </div>
       </div>
 
-      <!-- Homelamp Summary Strip -->
+      <!-- Homelamp Scene Preset Pills (directly below 3D diorama) -->
+      <div class="mode-pills-bar" style="margin-top:14px">
+        <button type="button" class="mode-pill-btn active" data-preset="home" onclick="setSceneMood(this, 'home', null)">Ikhtisar</button>
+        <button type="button" class="mode-pill-btn" data-preset="mushalla" onclick="setSceneMood(this, 'mushalla', null)">Mushalla</button>
+        <button type="button" class="mode-pill-btn" data-preset="rooftop" onclick="setSceneMood(this, 'rooftop', null)">Rooftop</button>
+        <button type="button" class="mode-pill-btn" data-preset="daynight" onclick="toggleSceneDayNight(this)" id="btn-pill-daynight">Siang/Malam</button>
+      </div>
+
+      <!-- Greeting & Summary Strip (below preset buttons) -->
       <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:16px 4px 12px;flex-wrap:wrap">
         <div>
-          <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Assalamu'alaikum, <span id="guru-name-label" class="font-editorial" style="font-size:18px;color:var(--accent-amber)">Ustadz</span></div>
+          <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Assalamu'alaikum, <span id="guru-name-label" class="font-editorial" style="font-size:19px;color:var(--accent-amber)">Ustadz</span></div>
           <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;line-height:1.15;margin-top:2px" id="hero-kpi-hadir">0/0 Santri</div>
         </div>
         <div style="text-align:right">
           <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Setoran Terpilih</div>
           <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;line-height:1.15;margin-top:2px;color:var(--accent-amber)" id="hero-kpi-setoran">0</div>
         </div>
-      </div>
-
-      <!-- Homelamp Scene Preset Pills -->
-      <div class="mode-pills-bar">
-        <button type="button" class="mode-pill-btn active" data-preset="home" onclick="setSceneMood(this, 'home', null)">Ikhtisar</button>
-        <button type="button" class="mode-pill-btn" data-preset="mushalla" onclick="setSceneMood(this, 'mushalla', null)">Mushalla</button>
-        <button type="button" class="mode-pill-btn" data-preset="rooftop" onclick="setSceneMood(this, 'rooftop', null)">Rooftop</button>
-        <button type="button" class="mode-pill-btn" data-preset="daynight" onclick="toggleSceneDayNight(this)" id="btn-pill-daynight">Siang/Malam</button>
       </div>
     </section>
 
@@ -145,7 +145,7 @@
 
     <!-- Pintasan Cepat -->
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
-      <a href="absen.html" class="hl-btn-primary" style="text-decoration:none"><i class="fa-solid fa-clipboard-user"></i> Absen Hari Ini</a>
+      <a href="absen.html" id="btn-quick-absen" class="hl-btn-primary" style="text-decoration:none"><i class="fa-solid fa-clipboard-user"></i> Absen Tanggal Ini</a>
       <a href="setoran.html" class="hl-btn-amber" style="text-decoration:none"><i class="fa-solid fa-book-quran"></i> Input Setoran</a>
       <a href="rombel.html" class="hl-btn-ghost" style="text-decoration:none"><i class="fa-solid fa-layer-group"></i> Kelola Rombel</a>
     </div>
@@ -223,20 +223,23 @@
     }
 
     function getMyRombels() {
-      return (STATE.db.rombel || []).filter(r => r.id_guru === STATE.user.id_user);
+      return (STATE.db.rombel || []).filter(r =>
+        App.matchId(r.id_guru, STATE.user.id_user) ||
+        (STATE.user.username && String(r.nama_rombel || '').toLowerCase().includes(String(STATE.user.username).toLowerCase()))
+      );
     }
 
     function getActiveContext() {
       const myRombels = getMyRombels();
       const filteredRombels = STATE.selectedRombel === 'Semua'
         ? myRombels
-        : myRombels.filter(r => r.id_rombel === STATE.selectedRombel);
-      const activeRombelIds = filteredRombels.map(r => r.id_rombel);
+        : myRombels.filter(r => App.matchId(r.id_rombel, STATE.selectedRombel));
+      const activeRombelIds = filteredRombels.map(r => String(r.id_rombel).trim().toLowerCase());
       const activeSantriIds = [...new Set((STATE.db.rombel_santri || [])
-        .filter(rs => activeRombelIds.includes(rs.id_rombel))
-        .map(rs => rs.id_santri))];
+        .filter(rs => activeRombelIds.includes(String(rs.id_rombel).trim().toLowerCase()))
+        .map(rs => String(rs.id_santri).trim().toLowerCase()))];
       const activeSantri = (STATE.db.santri || [])
-        .filter(s => activeSantriIds.includes(s.id_santri) && s.status === 'Aktif');
+        .filter(s => activeSantriIds.includes(String(s.id_santri).trim().toLowerCase()) && String(s.status || '').trim().toLowerCase() === 'aktif');
       return { myRombels, activeRombelIds, activeSantriIds, activeSantri };
     }
 
@@ -246,25 +249,27 @@
       const todayStr = App.todayISO();
       const targetBaris = Number(STATE.pengaturan.target_baris_harian) || 7;
 
-      document.getElementById('guru-name-label').textContent = STATE.user.nama;
+      document.getElementById('guru-name-label').textContent = App.getSapaan(STATE.user);
+      const quickAbsen = document.getElementById('btn-quick-absen');
+      if (quickAbsen) quickAbsen.href = `absen.html?tanggal=${encodeURIComponent(selDate)}`;
       document.getElementById('selected-date-badge').innerHTML = `<i class="fa-regular fa-calendar"></i><span>${selDate === todayStr ? 'Hari Ini • ' : ''}${App.formatTanggalIndo(selDate)}</span>`;
       document.getElementById('race-subtitle').textContent = `Target ${targetBaris} baris / pertemuan`;
       document.getElementById('spark-date-pill').textContent = App.formatTanggalIndo(selDate);
 
       // Rombel filter pills
-      const allMyIds = myRombels.map(r => r.id_rombel);
-      const allMySantriCount = [...new Set((STATE.db.rombel_santri || []).filter(rs => allMyIds.includes(rs.id_rombel)).map(rs => rs.id_santri))].length;
+      const allMyIds = myRombels.map(r => String(r.id_rombel).trim().toLowerCase());
+      const allMySantriCount = [...new Set((STATE.db.rombel_santri || []).filter(rs => allMyIds.includes(String(rs.id_rombel).trim().toLowerCase())).map(rs => String(rs.id_santri).trim().toLowerCase()))].length;
       const bar = document.getElementById('rombel-filter-bar');
       bar.innerHTML = `
         <button type="button" class="filter-pill ${STATE.selectedRombel === 'Semua' ? 'active' : ''}" onclick="selectRombel('Semua')">Semua (${allMySantriCount})</button>
         ${myRombels.map(r => {
-          const cnt = (STATE.db.rombel_santri || []).filter(rs => rs.id_rombel === r.id_rombel).length;
-          return `<button type="button" class="filter-pill ${STATE.selectedRombel === r.id_rombel ? 'active' : ''}" onclick="selectRombel('${r.id_rombel}')">${r.nama_rombel} (${cnt})</button>`;
+          const cnt = (STATE.db.rombel_santri || []).filter(rs => App.matchId(rs.id_rombel, r.id_rombel)).length;
+          return `<button type="button" class="filter-pill ${App.matchId(STATE.selectedRombel, r.id_rombel) ? 'active' : ''}" onclick="selectRombel('${r.id_rombel}')">${r.nama_rombel} (${cnt})</button>`;
         }).join('')}
       `;
 
       // Kehadiran stats
-      const absToday = (STATE.db.absensi || []).filter(a => a.tanggal === selDate && activeRombelIds.includes(a.id_rombel));
+      const absToday = (STATE.db.absensi || []).filter(a => a.tanggal === selDate && activeRombelIds.includes(String(a.id_rombel).trim().toLowerCase()));
       const total = activeSantri.length;
       const hadir = absToday.filter(a => a.status_hadir === 'H').length;
       const sakit = absToday.filter(a => a.status_hadir === 'S').length;
@@ -285,7 +290,7 @@
       });
 
       // Setoran count
-      const setoranDate = (STATE.db.setoran || []).filter(s => s.tanggal === selDate && activeSantriIds.includes(s.id_santri));
+      const setoranDate = (STATE.db.setoran || []).filter(s => s.tanggal === selDate && activeSantriIds.includes(String(s.id_santri).trim().toLowerCase()));
       document.getElementById('hero-kpi-setoran').textContent = `${setoranDate.length} Setoran`;
 
       // Alert Alfa 3x berturut-turut

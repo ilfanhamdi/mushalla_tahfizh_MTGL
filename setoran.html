@@ -265,9 +265,13 @@
         S.pengaturan = App.parsePengaturan(res.data.pengaturan);
         document.getElementById('st-baris').value = S.pengaturan.target_baris_harian || 7;
 
-        const myRombelIds = (S.db.rombel || []).filter(r => r.id_guru === S.user.id_user).map(r => r.id_rombel);
-        const mySantriIds = (S.db.rombel_santri || []).filter(rs => myRombelIds.includes(rs.id_rombel)).map(rs => rs.id_santri);
-        const mySantri = (S.db.santri || []).filter(x => mySantriIds.includes(x.id_santri) && x.status === 'Aktif');
+        const rIds = (S.db.rombel || [])
+          .filter(r => App.matchId(r.id_guru, S.user.id_user) || (S.user.username && String(r.nama_rombel || '').toLowerCase().includes(String(S.user.username).toLowerCase())))
+          .map(r => String(r.id_rombel).trim().toLowerCase());
+        const mySantriIds = (S.db.rombel_santri || [])
+          .filter(rs => rIds.includes(String(rs.id_rombel).trim().toLowerCase()))
+          .map(rs => String(rs.id_santri).trim().toLowerCase());
+        const mySantri = (S.db.santri || []).filter(x => mySantriIds.includes(String(x.id_santri).trim().toLowerCase()) && String(x.status || '').trim().toLowerCase() === 'aktif');
         const sel = document.getElementById('st-santri');
         sel.innerHTML = `<option value="">-- Pilih Santri --</option>` +
           mySantri.map(x => `<option value="${x.id_santri}">${x.nama_lengkap}</option>`).join('');

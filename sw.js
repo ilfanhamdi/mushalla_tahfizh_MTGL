@@ -4,7 +4,7 @@
    di web app OTOMATIS langsung muncul di aplikasi PWA yang sudah di-install.
    ========================================================================== */
 
-const CACHE_NAME = 'tahfizh-labuang-v4';
+const CACHE_NAME = 'tahfizh-labuang-v6';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -44,16 +44,25 @@
   <script>
     const S = { user: null, db: null, activeRombelId: null };
 
+    function getMyRombels() {
+      return (S.db.rombel || []).filter(r =>
+        App.matchId(r.id_guru, S.user.id_user) ||
+        (S.user.username && String(r.nama_rombel || '').toLowerCase().includes(String(S.user.username).toLowerCase()))
+      );
+    }
+
     function renderTabs() {
-      const myRombels = (S.db.rombel || []).filter(r => r.id_guru === S.user.id_user);
-      if (myRombels.length && !S.activeRombelId) S.activeRombelId = myRombels[0].id_rombel;
+      const myRombels = getMyRombels();
+      if (myRombels.length && (!S.activeRombelId || !myRombels.some(r => App.matchId(r.id_rombel, S.activeRombelId)))) {
+        S.activeRombelId = myRombels[0].id_rombel;
+      }
       const el = document.getElementById('rombel-tabs');
       if (!myRombels.length) {
         el.innerHTML = '';
         return;
       }
       el.innerHTML = myRombels.map(r => `
-        <button type="button" class="filter-pill ${S.activeRombelId === r.id_rombel ? 'active' : ''}" onclick="S.activeRombelId='${r.id_rombel}'; renderTabs(); renderList();">
+        <button type="button" class="filter-pill ${App.matchId(S.activeRombelId, r.id_rombel) ? 'active' : ''}" onclick="S.activeRombelId='${r.id_rombel}'; renderTabs(); renderList();">
           ${r.nama_rombel}
         </button>
       `).join('');
@@ -86,8 +95,8 @@
         list.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted)">Admin belum menugaskan rombel untuk Anda.</div>`;
         return;
       }
-      const memberIds = (S.db.rombel_santri || []).filter(rs => rs.id_rombel === S.activeRombelId).map(rs => rs.id_santri);
-      const members = (S.db.santri || []).filter(x => memberIds.includes(x.id_santri) && x.status === 'Aktif');
+      const memberIds = (S.db.rombel_santri || []).filter(rs => App.matchId(rs.id_rombel, S.activeRombelId)).map(rs => String(rs.id_santri).trim().toLowerCase());
+      const members = (S.db.santri || []).filter(x => memberIds.includes(String(x.id_santri).trim().toLowerCase()) && String(x.status || '').trim().toLowerCase() === 'aktif');
       document.getElementById('abs-count-badge').textContent = `${members.length} Santri`;
 
       if (!members.length) {
@@ -152,7 +161,8 @@
       S.user = App.requireAuth('guru');
       if (!S.user) return;
       App.mountShell({ activePage: 'absen', role: 'guru' });
-      document.getElementById('abs-tanggal').value = App.todayISO();
+      const qp = new URLSearchParams(location.search);
+      document.getElementById('abs-tanggal').value = qp.get('tanggal') || App.todayISO();
       App.showLoading('Memuat data santri...');
       const res = await App.API.getInitialData(S.user);
       App.hideLoading();
