@@ -9,11 +9,12 @@
   // Tempel URL Web App Google Apps Script (.../exec) di sini agar PWA di GitHub Pages
   // langsung terhubung ke Google Sheets Anda. Kosongkan ('') untuk mode demo lokal.
   if (typeof window.GAS_API_URL === 'undefined') {
-    window.GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzHz4lDl2NUgUU4bS-B7G5XZyK_NsA_VvYTGY1XcfsvvUiR4-Hmz9kz9FrD8elx1YXo5A/exec';
+    window.GAS_API_URL = '';
   }
 
   const THEME_KEY = 'mtgl_theme';
   const USER_KEY = 'mtgl_user';
+  const TOKEN_KEY = 'mtgl_token';
   const DB_KEY = 'mtgl_local_db_v2';
   const REMOTE_CACHE_KEY = 'mtgl_remote_cache_v2';
   const REMOTE_TS_KEY = 'mtgl_remote_ts_v2';
@@ -22,14 +23,37 @@
   const hasGAS = () => typeof window.google !== 'undefined' && google.script && google.script.run;
   const hasRemoteAPI = () => !!(window.GAS_API_URL && /^https:\/\/script\.google\.com\//i.test(window.GAS_API_URL.trim()));
 
+  function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
+  function setToken(t) { try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
+
+  function escHtml(str) {
+    return String(str === undefined || str === null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function remoteCall(action, ...args) {
     return fetch(window.GAS_API_URL.trim(), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, args })
+      body: JSON.stringify({ action, args, token: getToken() })
     }).then(r => {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
+    }).then(res => {
+      if (res && res.authError) {
+        setToken('');
+        setUser(null);
+        clearRemoteCache();
+        if (!/index\.html$/i.test(location.pathname)) {
+          alert('Sesi Anda telah berakhir. Silakan login kembali.');
+          window.location.href = 'index.html';
+        }
+      }
+      return res;
     });
   }
 
@@ -179,7 +203,12 @@
     isRemote: hasRemoteAPI,
 
     login(username, password) {
-      if (hasRemoteAPI()) return remoteCall('loginUser', username, password);
+      if (hasRemoteAPI()) {
+        return remoteCall('loginUser', username, password).then(res => {
+          if (res && res.success && res.token) setToken(res.token);
+          return res;
+        });
+      }
       return new Promise((resolve, reject) => {
         if (hasGAS()) {
           google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).loginUser(username, password);
@@ -525,7 +554,13 @@
   }
 
   function logout() {
+    if (hasRemoteAPI() && getToken()) {
+      remoteCall('logoutUser').catch(() => {});
+    }
+    setToken('');
     setUser(null);
+    clearRemoteCache();
+    try { localStorage.removeItem(DB_KEY); } catch (e) {}
     window.location.href = 'index.html';
   }
 
@@ -777,6 +812,7 @@
     getAlfaStreak,
     getInitials,
     sortSantriAZ,
+    escHtml,
     openModal,
     closeModal
   };
