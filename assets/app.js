@@ -9,7 +9,7 @@
   // Tempel URL Web App Google Apps Script (.../exec) di sini agar PWA di GitHub Pages
   // langsung terhubung ke Google Sheets Anda. Kosongkan ('') untuk mode demo lokal.
   if (typeof window.GAS_API_URL === 'undefined') {
-    window.GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzHz4lDl2NUgUU4bS-B7G5XZyK_NsA_VvYTGY1XcfsvvUiR4-Hmz9kz9FrD8elx1YXo5A/exec';
+    window.GAS_API_URL = '';
   }
 
   const THEME_KEY = 'mtgl_theme';
@@ -625,21 +625,25 @@
     if (headerMount) {
       headerMount.innerHTML = `
         <header class="hl-header no-print">
-          <a href="${isAdminLike ? 'dashboard_admin.html' : 'dashboard.html'}" class="wordmark" style="text-decoration:none">
-            <span>TAHFIZH</span><img src="assets/logo.svg" alt="Logo Labuang" class="brand-logo"><span>LABUANG</span>
+          <a href="${isAdminLike ? 'dashboard_admin.html' : 'dashboard.html'}" class="brand-wrap">
+            <img src="assets/logo.svg" alt="Logo Labuang" class="brand-logo">
+            <div class="brand-text">
+              <span class="brand-title">Mushalla Tahfizh Gratis</span>
+              <span class="brand-sub">Labuang</span>
+            </div>
           </a>
           <div class="hl-header-right">
-            ${readonly ? `<span class="readonly-banner" title="Akun Pengurus: hanya dapat melihat & mengunduh laporan"><i class="fa-regular fa-eye"></i><span>Lihat Saja</span></span>` : ''}
+            ${readonly ? `<span class="readonly-banner" title="Akun Pengurus: hanya dapat melihat & mengunduh laporan"><i class="fa-regular fa-eye"></i><span>Lihat</span></span>` : ''}
             <span class="hl-clock" id="hl-live-clock">--:--</span>
             ${showOrbitToggle ? `
               <button type="button" class="hl-icon-btn ring-active" id="orbit-toggle-btn" title="Putar otomatis kamera 3D">
-                <i class="fa-solid fa-play" style="font-size:12px"></i>
+                <i class="fa-solid fa-play" style="font-size:11px"></i>
               </button>` : ''}
             <button type="button" class="hl-icon-btn" id="theme-toggle-btn" onclick="App.toggleTheme()" title="Ganti Siang / Malam">
               <i class="fa-solid ${getTheme() === 'dark' ? 'fa-moon' : 'fa-sun'}"></i>
             </button>
             <button type="button" class="hl-icon-btn" onclick="App.logout()" title="Keluar">
-              <i class="fa-solid fa-right-from-bracket" style="font-size:13px"></i>
+              <i class="fa-solid fa-right-from-bracket" style="font-size:12px"></i>
             </button>
           </div>
         </header>
@@ -797,6 +801,29 @@
     return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
   }
 
+  function matchId(a, b) {
+    return String(a === undefined || a === null ? '' : a).trim().toLowerCase() ===
+      String(b === undefined || b === null ? '' : b).trim().toLowerCase();
+  }
+
+  function getSapaan(user) {
+    if (!user) return 'Ustadz';
+    const nama = String(user.nama || '').trim();
+    if (/^ustadzah\b/i.test(nama)) return nama;
+    if (/^ustadz\b/i.test(nama)) return nama;
+    const jk = String(user.jenis_kelamin || '').trim().toLowerCase();
+    let title = '';
+    if (jk === 'l' || jk.startsWith('laki') || jk === 'pria' || jk === 'male') {
+      title = 'Ustadz';
+    } else if (jk === 'p' || jk.startsWith('peremp') || jk === 'wanita' || jk === 'female') {
+      title = 'Ustadzah';
+    } else {
+      const uname = String(user.username || '').toLowerCase();
+      title = (uname.includes('ilfan') || nama.toLowerCase().includes('ilfan')) ? 'Ustadz' : 'Ustadzah';
+    }
+    return nama ? `${title} ${nama}` : title;
+  }
+
   function openModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.add('open');
@@ -829,6 +856,8 @@
     sortSantriAZ,
     escHtml,
     isReadOnly,
+    matchId,
+    getSapaan,
     openModal,
     closeModal
   };
