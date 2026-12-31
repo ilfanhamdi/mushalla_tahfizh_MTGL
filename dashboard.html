@@ -87,6 +87,8 @@
             <div style="font-size:10.5px;font-weight:700;color:#a1a1aa">Alfa</div>
           </div>
         </div>
+        <!-- Daftar Santri yang Diabsen pada Tanggal Terpilih -->
+        <div id="cal-absen-list" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
       </div>
 
       <!-- 2. Setoran Santri: Race to Target & Keterangan Ayat (Fairlead Style) -->
@@ -290,6 +292,30 @@
         rightNote: `${total - hadir} belum hadir`,
         subText: `${hadir} dari ${total} santri`
       });
+
+      // Daftar nama santri yang diabsen pada tanggal terpilih + statusnya
+      const absListEl = document.getElementById('cal-absen-list');
+      if (absListEl) {
+        const stMeta = {
+          H: { lbl: 'Hadir', bg: 'rgba(16,185,129,0.18)', col: '#34d399' },
+          S: { lbl: 'Sakit', bg: 'rgba(245,158,11,0.18)', col: '#fbbf24' },
+          I: { lbl: 'Izin',  bg: 'rgba(59,130,246,0.18)', col: '#60a5fa' },
+          A: { lbl: 'Alfa',  bg: 'rgba(244,63,94,0.18)',  col: '#fb7185' }
+        };
+        if (!absToday.length) {
+          absListEl.innerHTML = `<div style="font-size:11.5px;color:#71717a;text-align:center;padding:8px 0">Belum ada absensi pada ${App.formatTanggalIndo(selDate)}.</div>`;
+        } else {
+          absListEl.innerHTML = absToday.map(a => {
+            const st = (STATE.db.santri || []).find(x => normId(x.id_santri) === normId(a.id_santri));
+            const code = String(a.status_hadir || 'H').trim().toUpperCase();
+            const m = stMeta[code] || stMeta.H;
+            return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);font-size:12px">
+              <span style="color:#f4f4f5;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${st ? st.nama_lengkap : a.id_santri}</span>
+              <span style="flex-shrink:0;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:${m.bg};color:${m.col}">${m.lbl}</span>
+            </div>`;
+          }).join('');
+        }
+      }
 
       // Setoran count (normalized date + ID)
       const setoranDate = (STATE.db.setoran || []).filter(s => normDate(s.tanggal) === selDate && activeSantriIds.includes(normId(s.id_santri)));

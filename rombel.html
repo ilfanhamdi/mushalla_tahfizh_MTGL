@@ -7,6 +7,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="assets/styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -44,13 +45,16 @@
           <button type="button" class="sub-tab-btn" data-p="week" onclick="setDetailPeriod('week')">Per Minggu</button>
           <button type="button" class="sub-tab-btn" data-p="month" onclick="setDetailPeriod('month')">Per Bulan</button>
         </div>
-        <div style="display:flex;gap:6px">
-          <button type="button" class="hl-btn-ghost" style="padding:7px 12px;font-size:12px" onclick="downloadDetailCSV()"><i class="fa-solid fa-file-csv"></i> Download CSV</button>
-          <button type="button" class="hl-btn-primary" style="padding:7px 12px;font-size:12px" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak</button>
-        </div>
+        <button type="button" class="hl-btn-primary" style="padding:8px 15px;font-size:12px" onclick="downloadDetailPDF()"><i class="fa-solid fa-file-pdf"></i> Download PDF</button>
       </div>
 
-      <div id="ds-body" style="display:flex;flex-direction:column;gap:14px"></div>
+      <div id="ds-pdf-wrap" style="display:flex;flex-direction:column;gap:14px">
+        <div id="ds-pdf-header" style="display:none;text-align:center;border-bottom:2px solid #0f766e;padding-bottom:10px;margin-bottom:4px">
+          <div style="font-size:15px;font-weight:800;color:#0f172a;text-transform:uppercase">Mushalla Tahfidzul Qur'an Gratis Labuang</div>
+          <div style="font-size:12px;color:#475569;margin-top:2px" id="ds-pdf-sub">Laporan Perkembangan Santri</div>
+        </div>
+        <div id="ds-body" style="display:flex;flex-direction:column;gap:14px"></div>
+      </div>
     </div>
   </div>
 
@@ -129,12 +133,26 @@
       `;
     }
 
-    let DETAIL_STATE = { santriId: null, period: 'all', csvRows: [] };
+    let DETAIL_STATE = {
+      santriId: null,
+      period: 'all',
+      weekOffset: 0,
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth()
+    };
+
+    function toISO(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
 
     function openSantriDetail(idSantri) {
+      const now = new Date();
       DETAIL_STATE.santriId = idSantri;
-      DETAIL_STATE.period = 'all';
-      document.querySelectorAll('#ds-period-tabs button').forEach(b => b.classList.toggle('active', b.dataset.p === 'all'));
+      DETAIL_STATE.period = 'week';
+      DETAIL_STATE.weekOffset = 0;
+      DETAIL_STATE.calYear = now.getFullYear();
+      DETAIL_STATE.calMonth = now.getMonth();
+      document.querySelectorAll('#ds-period-tabs button').forEach(b => b.classList.toggle('active', b.dataset.p === 'week'));
       renderSantriDetail();
       App.openModal('modal-detail-santri');
     }
@@ -145,6 +163,18 @@
       renderSantriDetail();
     }
 
+    function shiftDetailWeek(delta) {
+      DETAIL_STATE.weekOffset += delta;
+      renderSantriDetail();
+    }
+
+    function shiftDetailMonth(delta) {
+      DETAIL_STATE.calMonth += delta;
+      if (DETAIL_STATE.calMonth < 0) { DETAIL_STATE.calMonth = 11; DETAIL_STATE.calYear--; }
+      if (DETAIL_STATE.calMonth > 11) { DETAIL_STATE.calMonth = 0; DETAIL_STATE.calYear++; }
+      renderSantriDetail();
+    }
+
     function renderSantriDetail() {
       const s = (S.db.santri || []).find(x => App.matchId(x.id_santri, DETAIL_STATE.santriId));
       if (!s) return;
@@ -152,56 +182,146 @@
       const pengaturan = App.parsePengaturan(S.db.pengaturan);
       const targetBaris = Number(pengaturan.target_baris_harian) || 7;
       const normDate = v => String(v || '').trim().slice(0, 10);
+      const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      const statusLabel = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alfa' };
+      const statusColor = { H: '#10b981', S: '#f59e0b', I: '#3b82f6', A: '#f43f5e' };
 
-      const now = new Date();
-      const cutoff = new Date(now);
-      if (DETAIL_STATE.period === 'week') cutoff.setDate(now.getDate() - 7);
-      else if (DETAIL_STATE.period === 'month') cutoff.setDate(now.getDate() - 30);
-      const cutStr = DETAIL_STATE.period === 'all' ? '' : `${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}-${String(cutoff.getDate()).padStart(2,'0')}`;
+      // Build map of date -> status for this santri
+      const allAbs = (S.db.absensi || []).filter(a => App.matchId(a.id_santri, s.id_santri));
+      const absByDate = {};
+      allAbs.forEach(a => {
+        const d = normDate(a.tanggal);
+        if (d) absByDate[d] = String(a.status_hadir || '').trim().toUpperCase();
+      });
 
-      const absList = (S.db.absensi || [])
-        .filter(a => App.matchId(a.id_santri, s.id_santri) && (!cutStr || normDate(a.tanggal) >= cutStr))
-        .sort((a, b) => normDate(b.tanggal).localeCompare(normDate(a.tanggal)));
+      let startISO = '', endISO = '', scheduleWidget = '', periodTitle = 'Semua Periode';
+
+      if (DETAIL_STATE.period === 'week') {
+        const base = new Date();
+        base.setHours(0, 0, 0, 0);
+        const sunday = new Date(base);
+        sunday.setDate(base.getDate() - base.getDay() + DETAIL_STATE.weekOffset * 7);
+        const saturday = new Date(sunday);
+        saturday.setDate(sunday.getDate() + 6);
+        startISO = toISO(sunday);
+        endISO = toISO(saturday);
+        periodTitle = `Minggu: ${App.formatTanggalIndo(startISO)} – ${App.formatTanggalIndo(endISO)}`;
+
+        let cells = '';
+        for (let i = 0; i < 7; i++) {
+          const dt = new Date(sunday);
+          dt.setDate(sunday.getDate() + i);
+          const iso = toISO(dt);
+          const st = absByDate[iso] || '';
+          const isSched = !!st;
+          const bg = isSched ? '#2563eb' : 'var(--bg-card-subtle)';
+          const fg = isSched ? '#ffffff' : 'var(--text-primary)';
+          const subColor = isSched ? '#dbeafe' : 'var(--text-muted)';
+          cells += `
+            <div style="background:${bg};color:${fg};border-radius:14px;padding:10px 4px;text-align:center;border:1px solid ${isSched ? '#3b82f6' : 'var(--border-subtle)'};display:flex;flex-direction:column;align-items:center;gap:3px">
+              <span style="font-size:10px;font-weight:700;color:${subColor};text-transform:uppercase">${dayNames[i]}</span>
+              <span style="font-size:18px;font-weight:800;line-height:1.1">${dt.getDate()}</span>
+              <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:${isSched ? 'rgba(255,255,255,0.2)' : 'transparent'};color:${isSched ? '#ffffff' : 'var(--text-muted)'}">${st ? statusLabel[st] || st : '—'}</span>
+            </div>`;
+        }
+
+        scheduleWidget = `
+          <div class="hl-card-subtle" style="padding:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <button type="button" class="hl-icon-btn no-print" style="width:28px;height:28px;flex:0 0 28px" onclick="shiftDetailWeek(-1)"><i class="fa-solid fa-chevron-left" style="font-size:10px"></i></button>
+              <span style="font-size:12.5px;font-weight:800">${periodTitle}</span>
+              <button type="button" class="hl-icon-btn no-print" style="width:28px;height:28px;flex:0 0 28px" onclick="shiftDetailWeek(1)"><i class="fa-solid fa-chevron-right" style="font-size:10px"></i></button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${cells}</div>
+            <div style="margin-top:8px;font-size:10.5px;color:var(--text-muted);text-align:center">
+              <span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:#2563eb;margin-right:4px;vertical-align:middle"></span>Jadwal Tahfizh (tercatat absen)
+            </div>
+          </div>`;
+      } else if (DETAIL_STATE.period === 'month') {
+        const y = DETAIL_STATE.calYear, m = DETAIL_STATE.calMonth;
+        const firstDay = new Date(y, m, 1).getDay();
+        const dim = new Date(y, m + 1, 0).getDate();
+        startISO = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+        endISO = `${y}-${String(m + 1).padStart(2, '0')}-${String(dim).padStart(2, '0')}`;
+        periodTitle = `Bulan: ${monthNames[m]} ${y}`;
+
+        let calCells = '<div></div>'.repeat(firstDay);
+        for (let d = 1; d <= dim; d++) {
+          const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const st = absByDate[iso] || '';
+          const isSched = !!st;
+          calCells += `
+            <div style="height:36px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:${isSched ? '#2563eb' : 'transparent'};color:${isSched ? '#ffffff' : 'var(--text-primary)'};border:1px solid ${isSched ? '#3b82f6' : 'var(--border-subtle)'}">
+              <span>${d}</span>
+              ${st ? `<span style="width:5px;height:5px;border-radius:50%;background:${st==='H'?'#86efac':statusColor[st]};margin-top:1px"></span>` : ''}
+            </div>`;
+        }
+
+        scheduleWidget = `
+          <div class="hl-card-subtle" style="padding:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <button type="button" class="hl-icon-btn no-print" style="width:28px;height:28px;flex:0 0 28px" onclick="shiftDetailMonth(-1)"><i class="fa-solid fa-chevron-left" style="font-size:10px"></i></button>
+              <span style="font-size:13px;font-weight:800">${monthNames[m]} ${y}</span>
+              <button type="button" class="hl-icon-btn no-print" style="width:28px;height:28px;flex:0 0 28px" onclick="shiftDetailMonth(1)"><i class="fa-solid fa-chevron-right" style="font-size:10px"></i></button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:10px;font-weight:700;color:var(--text-muted);margin-bottom:5px">
+              ${dayNames.map(dn => `<span>${dn}</span>`).join('')}
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${calCells}</div>
+          </div>`;
+      }
+
+      const absList = allAbs
+        .filter(a => (!startISO || normDate(a.tanggal) >= startISO) && (!endISO || normDate(a.tanggal) <= endISO))
+        .sort((a, b) => normDate(a.tanggal).localeCompare(normDate(b.tanggal)));
 
       const stList = (S.db.setoran || [])
-        .filter(x => App.matchId(x.id_santri, s.id_santri) && (!cutStr || normDate(x.tanggal) >= cutStr))
+        .filter(x => App.matchId(x.id_santri, s.id_santri) && (!startISO || normDate(x.tanggal) >= startISO) && (!endISO || normDate(x.tanggal) <= endISO))
         .sort((a, b) => normDate(b.tanggal).localeCompare(normDate(a.tanggal)));
 
-      const byStatus = k => absList.filter(a => String(a.status_hadir || '').toUpperCase() === k).map(a => App.formatTanggalIndo(normDate(a.tanggal)));
-      const hDates = byStatus('H'), sDates = byStatus('S'), iDates = byStatus('I'), aDates = byStatus('A');
+      const dateNums = k => absList
+        .filter(a => String(a.status_hadir || '').toUpperCase() === k)
+        .map(a => DETAIL_STATE.period === 'all' ? App.formatTanggalIndo(normDate(a.tanggal)) : String(Number(normDate(a.tanggal).slice(8, 10))));
 
-      DETAIL_STATE.csvRows = [
-        ['LAPORAN SANTRI', s.nama_lengkap],
-        ['Periode', DETAIL_STATE.period === 'week' ? '7 Hari Terakhir' : (DETAIL_STATE.period === 'month' ? '30 Hari Terakhir' : 'Semua')],
-        [],
-        ['RINGKASAN KEHADIRAN', 'Jumlah', 'Tanggal'],
-        ['Hadir (H)', hDates.length, hDates.join('; ')],
-        ['Sakit (S)', sDates.length, sDates.join('; ')],
-        ['Izin (I)', iDates.length, iDates.join('; ')],
-        ['Alfa (A)', aDates.length, aDates.join('; ')],
-        [],
-        ['Tanggal', 'Jenis', 'Surah', 'Ayat', 'Jumlah Baris', 'Status Target', 'Predikat']
-      ];
-      stList.forEach(x => {
-        const brs = Number(x.jumlah_baris) || 0;
-        const ok = brs >= targetBaris ? 'Tercapai' : `Belum (${brs}/${targetBaris})`;
-        DETAIL_STATE.csvRows.push([normDate(x.tanggal), x.jenis, x.surah, `${x.ayat_awal}-${x.ayat_akhir}`, brs, ok, x.predikat || '']);
-      });
+      const hNums = dateNums('H'), sNums = dateNums('S'), iNums = dateNums('I'), aNums = dateNums('A');
+
+      const pillRow = (label, color, items) => `
+        <div style="display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle)">
+          <span style="font-size:12px;font-weight:800;color:${color}">${label}</span>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:12px;font-weight:700">
+            ${items.length
+              ? items.map(v => `<span style="padding:2px 9px;border-radius:999px;background:var(--bg-elevated);border:1px solid var(--border-subtle);color:var(--text-primary)">${v}</span>`).join('')
+              : `<span style="color:var(--text-muted)">—</span>`}
+          </div>
+        </div>`;
+
+      document.getElementById('ds-pdf-sub').textContent = `Santri: ${s.nama_lengkap} • ${periodTitle}`;
 
       document.getElementById('ds-body').innerHTML = `
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#10b981">${hDates.length}</div><div style="font-size:11px;color:var(--text-muted)">Hadir</div></div>
-          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#f59e0b">${sDates.length}</div><div style="font-size:11px;color:var(--text-muted)">Sakit</div></div>
-          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#3b82f6">${iDates.length}</div><div style="font-size:11px;color:var(--text-muted)">Izin</div></div>
-          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#f43f5e">${aDates.length}</div><div style="font-size:11px;color:var(--text-muted)">Alfa</div></div>
+          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#10b981">${hNums.length}</div><div style="font-size:11px;color:var(--text-muted)">Hadir</div></div>
+          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#f59e0b">${sNums.length}</div><div style="font-size:11px;color:var(--text-muted)">Sakit</div></div>
+          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#3b82f6">${iNums.length}</div><div style="font-size:11px;color:var(--text-muted)">Izin</div></div>
+          <div class="hl-card-subtle" style="padding:10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#f43f5e">${aNums.length}</div><div style="font-size:11px;color:var(--text-muted)">Alfa</div></div>
         </div>
 
-        <div class="hl-card-subtle" style="padding:12px 14px;font-size:12px;line-height:1.6">
-          <div><b style="color:#10b981">Tgl Hadir:</b> ${hDates.length ? hDates.join(', ') : '—'}</div>
-          <div><b style="color:#f59e0b">Tgl Sakit:</b> ${sDates.length ? sDates.join(', ') : '—'}</div>
-          <div><b style="color:#3b82f6">Tgl Izin:</b> ${iDates.length ? iDates.join(', ') : '—'}</div>
-          <div><b style="color:#f43f5e">Tgl Alfa:</b> ${aDates.length ? aDates.join(', ') : '—'}</div>
-        </div>
+        ${scheduleWidget}
+
+        ${DETAIL_STATE.period !== 'week' ? `
+          <div class="hl-card-subtle" style="padding:8px 14px">
+            ${pillRow('Hadir', '#10b981', hNums)}
+            ${pillRow('Sakit', '#f59e0b', sNums)}
+            ${pillRow('Izin', '#3b82f6', iNums)}
+            <div style="display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;padding:6px 0">
+              <span style="font-size:12px;font-weight:800;color:#f43f5e">Alfa</span>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;font-size:12px;font-weight:700">
+                ${aNums.length
+                  ? aNums.map(v => `<span style="padding:2px 9px;border-radius:999px;background:var(--bg-elevated);border:1px solid var(--border-subtle);color:var(--text-primary)">${v}</span>`).join('')
+                  : `<span style="color:var(--text-muted)">—</span>`}
+              </div>
+            </div>
+          </div>` : ''}
 
         <div>
           <div style="font-size:12.5px;font-weight:800;margin-bottom:8px">Riwayat Setoran Ziyadah &amp; Murajaah (Target ${targetBaris} brs/pertemuan)</div>
@@ -213,7 +333,7 @@
                   ${stList.map(x => {
                     const brs = Number(x.jumlah_baris) || 0;
                     const ok = brs >= targetBaris;
-                    return `<tr>
+                    return `<tr style="page-break-inside:avoid">
                       <td style="white-space:nowrap">${App.formatTanggalIndo(normDate(x.tanggal))}</td>
                       <td><span class="hl-badge ${x.jenis==='Ziyadah'?'badge-info':'badge-warn'}">${x.jenis}</span></td>
                       <td>${x.surah} ${x.ayat_awal}–${x.ayat_akhir}</td>
@@ -229,15 +349,34 @@
       `;
     }
 
-    function downloadDetailCSV() {
+    async function downloadDetailPDF() {
       const s = (S.db.santri || []).find(x => App.matchId(x.id_santri, DETAIL_STATE.santriId));
-      if (!DETAIL_STATE.csvRows.length) return;
-      const csv = DETAIL_STATE.csvRows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      const el = document.getElementById('ds-pdf-wrap');
+      const hdr = document.getElementById('ds-pdf-header');
+      if (!el || typeof html2pdf === 'undefined') {
+        window.print();
+        return;
+      }
+      App.showLoading('Menyusun PDF laporan...');
+      const prevTheme = App.getTheme();
+      // Temporarily render header & light background for crisp multi-page A4 PDF
+      hdr.style.display = 'block';
+      document.documentElement.setAttribute('data-theme', 'light');
       const slug = (s ? s.nama_lengkap : 'santri').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      a.download = `laporan_${slug}_${DETAIL_STATE.period}.csv`;
-      a.click();
+      try {
+        await html2pdf().set({
+          margin: [10, 10, 10, 10],
+          filename: `laporan_${slug}_${DETAIL_STATE.period}.pdf`,
+          image: { type: 'jpeg', quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+        }).from(el).save();
+      } finally {
+        hdr.style.display = 'none';
+        document.documentElement.setAttribute('data-theme', prevTheme);
+        App.hideLoading();
+      }
     }
 
     function toggleAll(master) {
