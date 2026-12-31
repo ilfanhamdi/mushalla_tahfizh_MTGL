@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guru &amp; Rombel — Tahfizh Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <div style="margin-bottom:16px">
+      <div style="font-size:11.5px;font-weight:700;color:var(--accent-amber);text-transform:uppercase;letter-spacing:0.08em">Administrator</div>
+      <h1 style="margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Guru &amp; <span class="font-editorial" style="color:var(--text-secondary)">Rombel</span></h1>
+    </div>
+
+    <div class="grid-bento grid-bento-2">
+      <!-- Guru -->
+      <div class="hl-card" style="padding:20px">
+        <h3 style="margin:0 0 6px;font-size:16px;font-weight:800">Tambah Akun Guru</h3>
+        <p style="font-size:12px;color:var(--text-secondary);margin:0 0 14px">Guru baru otomatis dibuatkan 3 rombel default (A, B, C).</p>
+        <form onsubmit="addGuru(event)" style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px">
+          <input type="text" id="g-nama" class="hl-input" placeholder="Nama Ustadz / Ustadzah" required>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <input type="text" id="g-user" class="hl-input" placeholder="Username" required>
+            <input type="text" id="g-pass" class="hl-input" placeholder="Password" required>
+          </div>
+          <button type="submit" class="hl-btn-primary">Tambah Guru</button>
+        </form>
+        <div id="guru-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+
+      <!-- Rombel -->
+      <div class="hl-card" style="padding:20px">
+        <h3 style="margin:0 0 14px;font-size:16px;font-weight:800">Tambah Rombel Baru</h3>
+        <form onsubmit="addRombel(event)" style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px">
+          <input type="text" id="r-nama" class="hl-input" placeholder="Nama Rombel (mis: Rombel D - Sabrina)" required>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <select id="r-guru" class="hl-select" required></select>
+            <input type="text" id="r-tahun" class="hl-input" value="2026" required>
+          </div>
+          <button type="submit" class="hl-btn-amber">Buat Rombel</button>
+        </form>
+        <div id="rombel-list" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Guru -->
+  <div id="modal-guru" class="hl-modal-backdrop">
+    <div class="hl-modal" style="max-width:440px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">Edit Akun Guru</h3>
+        <button type="button" class="hl-icon-btn" onclick="App.closeModal('modal-guru')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="saveEditGuru(event)" style="display:flex;flex-direction:column;gap:12px">
+        <input type="hidden" id="eg-id">
+        <div><label class="hl-label">Nama Guru</label><input type="text" id="eg-nama" class="hl-input" required></div>
+        <div><label class="hl-label">Username</label><input type="text" id="eg-user" class="hl-input" required></div>
+        <div><label class="hl-label">Password Baru</label><input type="text" id="eg-pass" class="hl-input" placeholder="Kosongkan jika tidak diubah"></div>
+        <div style="display:flex;gap:10px;margin-top:4px">
+          <button type="button" class="hl-btn-ghost" style="flex:1" onclick="App.closeModal('modal-guru')">Batal</button>
+          <button type="submit" class="hl-btn-primary" style="flex:1">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const S = { user: null, db: null };
+
+    async function refresh() {
+      const res = await App.API.getInitialData(S.user);
+      if (res && res.success) { S.db = res.data; render(); }
+    }
+
+    function render() {
+      const gurus = (S.db.users || []).filter(u => u.role === 'guru');
+      document.getElementById('guru-list').innerHTML = gurus.map(g => `
+        <div class="hl-card-subtle" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div>
+            <div style="font-size:13.5px;font-weight:700">${g.nama}</div>
+            <div style="font-size:11.5px;color:var(--text-muted)">@${g.username}</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="hl-btn-ghost" style="padding:6px 11px;font-size:11.5px" onclick='openEdit(${JSON.stringify(g)})'>Edit</button>
+            <button type="button" class="hl-btn-danger" style="padding:6px 10px" onclick="delGuru('${g.id_user}','${g.nama}')"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('r-guru').innerHTML = `<option value="">Pilih Guru...</option>` + gurus.map(g => `<option value="${g.id_user}">${g.nama}</option>`).join('');
+
+      document.getElementById('rombel-list').innerHTML = (S.db.rombel || []).map(r => {
+        const g = (S.db.users || []).find(u => u.id_user === r.id_guru);
+        const cnt = (S.db.rombel_santri || []).filter(rs => rs.id_rombel === r.id_rombel).length;
+        return `
+          <div class="hl-card-subtle" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div>
+              <div style="font-size:13.5px;font-weight:700">${r.nama_rombel}</div>
+              <div style="font-size:11.5px;color:var(--accent-amber)">${g ? g.nama : '-'} • ${cnt} Santri • ${r.tahun_ajaran}</div>
+            </div>
+            <button type="button" class="hl-btn-danger" style="padding:6px 10px" onclick="delRombel('${r.id_rombel}','${r.nama_rombel}')"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function addGuru(e) {
+      e.preventDefault();
+      App.showLoading('Menambahkan guru...');
+      const res = await App.API.saveGuru({ nama: document.getElementById('g-nama').value.trim(), username: document.getElementById('g-user').value.trim(), password: document.getElementById('g-pass').value.trim() });
+      App.hideLoading();
+      if (res && res.success) { App.showToast('Guru + 3 rombel dibuat'); e.target.reset(); await refresh(); }
+    }
+
+    function openEdit(g) {
+      document.getElementById('eg-id').value = g.id_user;
+      document.getElementById('eg-nama').value = g.nama;
+      document.getElementById('eg-user').value = g.username;
+      document.getElementById('eg-pass').value = '';
+      App.openModal('modal-guru');
+    }
+
+    async function saveEditGuru(e) {
+      e.preventDefault();
+      App.showLoading('Menyimpan...');
+      const res = await App.API.saveGuru({
+        id_user: document.getElementById('eg-id').value,
+        nama: document.getElementById('eg-nama').value.trim(),
+        username: document.getElementById('eg-user').value.trim(),
+        password: document.getElementById('eg-pass').value.trim()
+      });
+      App.hideLoading();
+      if (res && res.success) { App.closeModal('modal-guru'); App.showToast('Akun guru diperbarui'); await refresh(); }
+    }
+
+    async function delGuru(id, nama) {
+      if (!confirm(`Hapus akun guru "${nama}"?`)) return;
+      App.showLoading('Menghapus...');
+      await App.API.deleteGuru(id);
+      App.hideLoading();
+      App.showToast('Guru dihapus');
+      await refresh();
+    }
+
+    async function addRombel(e) {
+      e.preventDefault();
+      App.showLoading('Membuat rombel...');
+      const res = await App.API.saveRombel({ nama_rombel: document.getElementById('r-nama').value.trim(), id_guru: document.getElementById('r-guru').value, tahun_ajaran: document.getElementById('r-tahun').value.trim() });
+      App.hideLoading();
+      if (res && res.success) { App.showToast('Rombel dibuat'); e.target.reset(); await refresh(); }
+    }
+
+    async function delRombel(id, nama) {
+      if (!confirm(`Hapus "${nama}"?`)) return;
+      App.showLoading('Menghapus...');
+      await App.API.deleteRombel(id);
+      App.hideLoading();
+      App.showToast('Rombel dihapus');
+      await refresh();
+    }
+
+    (async function init() {
+      S.user = App.requireAuth('admin');
+      if (!S.user) return;
+      App.mountShell({ activePage: 'rombel_admin', role: 'admin' });
+      App.showLoading('Memuat data...');
+      await refresh();
+      App.hideLoading();
+    })();
+  </script>
+</body>
+</html>

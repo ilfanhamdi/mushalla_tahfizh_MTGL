@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tahfizh Labuang">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <title>Masuk — Mushalla Tahfizh Gratis Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px">
+  <div style="position:fixed;top:18px;right:20px">
+    <button type="button" class="hl-icon-btn" id="theme-toggle-btn" onclick="App.toggleTheme()" title="Ganti Siang / Malam">
+      <i class="fa-solid fa-moon"></i>
+    </button>
+  </div>
+
+  <div class="hl-card" style="width:100%;max-width:420px;padding:34px 28px">
+    <div style="text-align:center;margin-bottom:28px">
+      <div style="width:58px;height:58px;border-radius:18px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.3);color:#f59e0b;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:24px">
+        <i class="fa-solid fa-mosque"></i>
+      </div>
+      <div class="wordmark" style="justify-content:center;margin-bottom:8px">
+        <span>TAHFIZH</span><span class="wordmark-accent">•</span><span>LABUANG</span>
+      </div>
+      <h1 style="margin:0;font-size:30px;font-weight:700;letter-spacing:-0.02em;line-height:1.15">
+        Mushalla Tahfizh <span class="font-editorial" style="color:var(--accent-amber);font-size:34px">Gratis</span>
+      </h1>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin:8px 0 0">Sistem Informasi Absensi, Setoran &amp; Rapor Santri</p>
+    </div>
+
+    <form onsubmit="handleLogin(event)" style="display:flex;flex-direction:column;gap:14px">
+      <div>
+        <label class="hl-label" for="login-user">Username</label>
+        <input type="text" id="login-user" class="hl-input" placeholder="Masukkan username" required>
+      </div>
+      <div>
+        <label class="hl-label" for="login-pass">Password</label>
+        <input type="password" id="login-pass" class="hl-input" placeholder="Masukkan password" required>
+      </div>
+      <button type="submit" class="hl-btn-primary" style="width:100%;padding:13px;margin-top:6px">
+        Masuk Aplikasi <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </form>
+
+    <div id="demo-hint" class="hl-card-subtle" style="margin-top:20px;padding:12px 14px;font-size:11.5px;color:var(--text-secondary);line-height:1.6">
+      <div style="font-weight:700;color:var(--text-primary);margin-bottom:4px">Mode Preview Lokal</div>
+      <div>Guru: <code>ilfan</code> / <code>123</code> &nbsp;•&nbsp; Admin: <code>admin</code> / <code>123</code></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button type="button" class="hl-btn-ghost" style="flex:1;padding:7px 10px;font-size:11.5px" onclick="quickLogin('ilfan','123')">Masuk Guru</button>
+        <button type="button" class="hl-btn-amber" style="flex:1;padding:7px 10px;font-size:11.5px" onclick="quickLogin('admin','123')">Masuk Admin</button>
+      </div>
+    </div>
+
+    <p style="text-align:center;font-size:11px;color:var(--text-muted);margin:18px 0 0">Lembaga Pendidikan Al-Qur'an Gratis &amp; Bebas Biaya</p>
+  </div>
+
+  <script src="assets/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    App.applyTheme(App.getTheme());
+    if (App.API.isGAS()) {
+      document.getElementById('demo-hint').style.display = 'none';
+    }
+
+    async function doLogin(u, p) {
+      App.showLoading('Memverifikasi akun...');
+      try {
+        const res = await App.API.login(u, p);
+        App.hideLoading();
+        if (res && res.success) {
+          App.setUser(res.user);
+          window.location.href = res.user.role === 'admin' ? 'dashboard_admin.html' : 'dashboard.html';
+        } else {
+          App.showToast((res && res.message) || 'Login gagal', 'error');
+        }
+      } catch (err) {
+        App.hideLoading();
+        App.showToast('Error: ' + err.message, 'error');
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      doLogin(
+        document.getElementById('login-user').value.trim(),
+        document.getElementById('login-pass').value.trim()
+      );
+    }
+
+    function quickLogin(u, p) {
+      document.getElementById('login-user').value = u;
+      document.getElementById('login-pass').value = p;
+      doLogin(u, p);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Input Setoran — Tahfizh Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <div style="max-width:740px;margin:0 auto">
+      <div style="margin-bottom:16px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--accent-amber);text-transform:uppercase;letter-spacing:0.08em">Standar Mushaf 15 Baris</div>
+        <h1 style="margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Input Setoran <span class="font-editorial" style="color:var(--text-secondary)">Hafalan</span></h1>
+      </div>
+
+      <form class="hl-card" style="padding:22px;display:flex;flex-direction:column;gap:16px" onsubmit="submitSetoran(event)">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+          <div>
+            <label class="hl-label" for="st-santri">Pilih Santri (A–Z)</label>
+            <select id="st-santri" class="hl-select" required onchange="onSantriChange()">
+              <option value="">-- Pilih Santri --</option>
+            </select>
+          </div>
+          <div>
+            <label class="hl-label" for="st-tgl">Tanggal</label>
+            <input type="date" id="st-tgl" class="hl-input" required>
+          </div>
+        </div>
+
+        <div id="last-ziyadah-box" class="hl-card-subtle" style="display:none;padding:12px 14px;font-size:12.5px;border-color:rgba(16,185,129,0.35);background:var(--accent-emerald-soft)"></div>
+
+        <!-- Jenis Setoran -->
+        <div class="mode-pills-bar" style="grid-template-columns:1fr 1fr">
+          <button type="button" id="btn-j-ziyadah" class="mode-pill-btn active" onclick="setJenis('Ziyadah')">Ziyadah (Baru)</button>
+          <button type="button" id="btn-j-murajaah" class="mode-pill-btn" onclick="setJenis('Murajaah')">Murajaah (Ulang)</button>
+        </div>
+        <input type="hidden" id="st-jenis" value="Ziyadah">
+
+        <!-- Juz & Surah -->
+        <div class="hl-card-subtle" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px">
+            <div>
+              <label class="hl-label" for="st-juz">Juz</label>
+              <select id="st-juz" class="hl-select" onchange="filterSurahByJuz()"></select>
+            </div>
+            <div>
+              <label class="hl-label" for="st-surah">Nama Surah</label>
+              <select id="st-surah" class="hl-select" required onchange="onSurahChange()"></select>
+            </div>
+          </div>
+
+          <div class="grid-ayat-4">
+            <div>
+              <label class="hl-label" for="st-awal">Ayat Awal</label>
+              <input type="number" id="st-awal" class="hl-input" style="text-align:center;font-weight:700" min="1" value="1" required oninput="autoAdjustAyatAkhir()">
+            </div>
+            <div>
+              <label class="hl-label" for="st-akhir">Ayat Akhir</label>
+              <input type="number" id="st-akhir" class="hl-input" style="text-align:center;font-weight:700" min="1" value="1" required>
+            </div>
+            <div>
+              <label class="hl-label" for="st-hal">Halaman</label>
+              <input type="number" id="st-hal" class="hl-input" style="text-align:center" min="1" value="1" required>
+            </div>
+            <div>
+              <label class="hl-label" for="st-baris">Jml Baris</label>
+              <input type="number" id="st-baris" class="hl-input" style="text-align:center;font-weight:800;color:var(--accent-amber)" min="1" value="7" required oninput="autoAdjustAyatAkhir()">
+            </div>
+          </div>
+          <div id="ayat-hint" style="display:none;font-size:11.5px;color:var(--accent-amber);font-weight:600"></div>
+        </div>
+
+        <!-- Nilai -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <label class="hl-label" for="st-tajwid">Nilai Tajwid (0–100)</label>
+            <input type="number" id="st-tajwid" class="hl-input" style="text-align:center;font-weight:700" min="0" max="100" value="85" required>
+          </div>
+          <div>
+            <label class="hl-label" for="st-lancar">Kelancaran (0–100)</label>
+            <input type="number" id="st-lancar" class="hl-input" style="text-align:center;font-weight:700" min="0" max="100" value="85" required>
+          </div>
+        </div>
+
+        <!-- Predikat -->
+        <div>
+          <label class="hl-label">Predikat Cepat</label>
+          <div id="predikat-group" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+            <button type="button" class="filter-pill" onclick="setPredikat(this,'Maqbul')">Maqbul</button>
+            <button type="button" class="filter-pill" onclick="setPredikat(this,'Jayyid')">Jayyid</button>
+            <button type="button" class="filter-pill active" onclick="setPredikat(this,'Jayyid Jiddan')">Jayyid Jiddan</button>
+            <button type="button" class="filter-pill" onclick="setPredikat(this,'Mumtaz')">Mumtaz</button>
+          </div>
+          <input type="hidden" id="st-predikat" value="Jayyid Jiddan">
+        </div>
+
+        <!-- Komentar -->
+        <div>
+          <label class="hl-label" for="st-komentar">Komentar Guru</label>
+          <input type="text" id="st-komentar" class="hl-input" placeholder="Tulis catatan atau pilih template di bawah" style="margin-bottom:8px">
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button type="button" class="filter-pill" onclick="document.getElementById('st-komentar').value='Lancar, pertahankan'">Lancar, pertahankan</button>
+            <button type="button" class="filter-pill" onclick="document.getElementById('st-komentar').value='Perbaiki mad & ghunnah'">Perbaiki mad &amp; ghunnah</button>
+            <button type="button" class="filter-pill" onclick="document.getElementById('st-komentar').value='Perlu murajaah di rumah'">Perlu murajaah di rumah</button>
+          </div>
+        </div>
+
+        <button type="submit" class="hl-btn-primary" style="width:100%;padding:14px">
+          <i class="fa-solid fa-floppy-disk"></i> Simpan Setoran Hafalan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/quran.js"></script>
+  <script src="assets/app.js"></script>
+  <script>
+    const S = { user: null, db: null, pengaturan: { target_baris_harian: 7 } };
+
+    function setJenis(j) {
+      document.getElementById('st-jenis').value = j;
+      document.getElementById('btn-j-ziyadah').classList.toggle('active', j === 'Ziyadah');
+      document.getElementById('btn-j-murajaah').classList.toggle('active', j === 'Murajaah');
+    }
+
+    function setPredikat(btn, val) {
+      document.getElementById('st-predikat').value = val;
+      document.querySelectorAll('#predikat-group button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function filterSurahByJuz(selectedSurahName = null) {
+      const juzVal = document.getElementById('st-juz').value;
+      const sel = document.getElementById('st-surah');
+      const items = window.getSurahListInJuz(juzVal);
+      sel.innerHTML = items.map(it =>
+        `<option value="${it.nama}" data-no="${it.no}" data-start="${it.startAyat}" data-end="${it.endAyat}" data-max="${it.maxAyat}">${it.label}</option>`
+      ).join('');
+      if (selectedSurahName && items.some(i => i.nama === selectedSurahName)) sel.value = selectedSurahName;
+      onSurahChange();
+    }
+
+    function onSurahChange() {
+      const sel = document.getElementById('st-surah');
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt) return;
+      document.getElementById('st-awal').value = Number(opt.dataset.start) || 1;
+      document.getElementById('st-awal').max = Number(opt.dataset.max) || 286;
+      document.getElementById('st-akhir').max = Number(opt.dataset.max) || 286;
+      autoAdjustAyatAkhir();
+    }
+
+    function autoAdjustAyatAkhir() {
+      const sel = document.getElementById('st-surah');
+      const opt = sel.options[sel.selectedIndex];
+      if (!opt) return;
+      const surahNo = Number(opt.dataset.no);
+      const surahObj = window.QURAN_DATA.find(s => s[0] === surahNo);
+      if (!surahObj) return;
+
+      const startBound = Number(opt.dataset.start) || 1;
+      const endBound = Number(opt.dataset.end) || surahObj[2];
+      const ayatAwal = Math.max(1, Math.min(surahObj[2], Number(document.getElementById('st-awal').value) || startBound));
+      const targetBaris = Math.max(1, Number(document.getElementById('st-baris').value) || 7);
+      const ayatAkhir = window.getEstimasiAyatPerBaris(surahObj, ayatAwal, endBound, targetBaris);
+      document.getElementById('st-akhir').value = ayatAkhir;
+
+      const hint = document.getElementById('ayat-hint');
+      const key = `${surahObj[0]}:${ayatAwal}`;
+      if (window.AYAT_PANJANG_KHUSUS[key] && window.AYAT_PANJANG_KHUSUS[key] >= targetBaris) {
+        hint.textContent = `Ayat ${ayatAwal} cukup panjang (~${window.AYAT_PANJANG_KHUSUS[key]} baris), otomatis disetel 1 ayat saja.`;
+      } else {
+        const juzVal = document.getElementById('st-juz').value;
+        const info = juzVal === 'Semua' ? `maks. ${surahObj[2]} ayat` : `rentang Juz ${juzVal}: ayat ${startBound}–${endBound}`;
+        hint.textContent = `Estimasi otomatis untuk ${targetBaris} baris (${info}). Tetap bisa diubah manual.`;
+      }
+      hint.style.display = 'block';
+    }
+
+    function onSantriChange() {
+      const id = document.getElementById('st-santri').value;
+      const box = document.getElementById('last-ziyadah-box');
+      if (!id) { box.style.display = 'none'; return; }
+
+      const last = (S.db.setoran || [])
+        .filter(x => x.id_santri === id && x.jenis === 'Ziyadah')
+        .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))[0];
+      const totalBaris = App.getTotalBarisZiyadah(S.db.setoran, id);
+      const pctJuz = Math.min(100, Math.round((totalBaris / 300) * 100));
+
+      box.style.display = 'block';
+      box.innerHTML = last
+        ? `<b>Ziyadah Terakhir:</b> ${last.surah} ayat ${last.ayat_awal}–${last.ayat_akhir} (Hal ${last.halaman}) • <b>Total:</b> ${totalBaris} baris (${pctJuz}% menuju 1 Juz)`
+        : `Belum ada riwayat Ziyadah untuk santri ini.`;
+
+      if (last) {
+        const surahObj = window.QURAN_DATA.find(s => s[1].toLowerCase() === String(last.surah).toLowerCase());
+        if (surahObj) {
+          const nextAyat = Math.min(surahObj[2], (Number(last.ayat_akhir) || 0) + 1);
+          const targetJuz = window.findJuzForSurahAyat(surahObj[0], nextAyat);
+          document.getElementById('st-juz').value = String(targetJuz);
+          filterSurahByJuz(surahObj[1]);
+          document.getElementById('st-awal').value = nextAyat;
+          autoAdjustAyatAkhir();
+        }
+      }
+    }
+
+    async function submitSetoran(e) {
+      e.preventDefault();
+      const payload = {
+        id_santri: document.getElementById('st-santri').value,
+        id_guru: S.user.id_user,
+        tanggal: document.getElementById('st-tgl').value,
+        jenis: document.getElementById('st-jenis').value,
+        surah: document.getElementById('st-surah').value,
+        ayat_awal: Number(document.getElementById('st-awal').value),
+        ayat_akhir: Number(document.getElementById('st-akhir').value),
+        halaman: Number(document.getElementById('st-hal').value),
+        jumlah_baris: Number(document.getElementById('st-baris').value),
+        nilai_tajwid: Number(document.getElementById('st-tajwid').value),
+        nilai_kelancaran: Number(document.getElementById('st-lancar').value),
+        predikat: document.getElementById('st-predikat').value,
+        komentar: document.getElementById('st-komentar').value.trim()
+      };
+      App.showLoading('Menyimpan setoran...');
+      try {
+        const res = await App.API.saveSetoran(payload);
+        App.hideLoading();
+        if (res && res.success) {
+          App.showToast('Setoran hafalan tersimpan!');
+          const fresh = await App.API.getInitialData(S.user);
+          if (fresh && fresh.success) {
+            S.db = fresh.data;
+            onSantriChange();
+          }
+        } else App.showToast(res.message || 'Gagal menyimpan', 'error');
+      } catch (err) {
+        App.hideLoading();
+        App.showToast(err.message, 'error');
+      }
+    }
+
+    (async function init() {
+      S.user = App.requireAuth('guru');
+      if (!S.user) return;
+      App.mountShell({ activePage: 'setoran', role: 'guru' });
+      document.getElementById('st-tgl').value = App.todayISO();
+      document.getElementById('st-juz').innerHTML = `<option value="Semua">Semua Juz</option>` +
+        Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">Juz ${i + 1}</option>`).join('');
+      filterSurahByJuz();
+
+      App.showLoading('Memuat daftar santri...');
+      const res = await App.API.getInitialData(S.user);
+      App.hideLoading();
+      if (res && res.success) {
+        S.db = res.data;
+        S.pengaturan = App.parsePengaturan(res.data.pengaturan);
+        document.getElementById('st-baris').value = S.pengaturan.target_baris_harian || 7;
+
+        const myRombelIds = (S.db.rombel || []).filter(r => r.id_guru === S.user.id_user).map(r => r.id_rombel);
+        const mySantriIds = (S.db.rombel_santri || []).filter(rs => myRombelIds.includes(rs.id_rombel)).map(rs => rs.id_santri);
+        const mySantri = (S.db.santri || []).filter(x => mySantriIds.includes(x.id_santri) && x.status === 'Aktif');
+        const sel = document.getElementById('st-santri');
+        sel.innerHTML = `<option value="">-- Pilih Santri --</option>` +
+          mySantri.map(x => `<option value="${x.id_santri}">${x.nama_lengkap}</option>`).join('');
+      }
+    })();
+  </script>
+</body>
+</html>

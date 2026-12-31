@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tahfizh Labuang">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <title>Dashboard Guru — Tahfizh Labuang</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+  <!-- Three.js & OrbitControls untuk Diorama 3D Interaktif -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <!-- HERO: Diorama 3D Mushalla & Rumah Modern (Homelamp Style) -->
+    <section style="margin-bottom:20px">
+      <div class="diorama-stage">
+        <div id="diorama-container" style="width:100%;height:100%"></div>
+        <div class="diorama-badge">
+          <span class="diorama-badge-dot"></span>
+          <span id="diorama-zone-label">Mushalla &amp; Rumah • Mode Malam</span>
+        </div>
+        <div class="diorama-hint">
+          <i class="fa-solid fa-arrows-rotate" style="margin-right:4px"></i> Geser untuk putar 260°
+        </div>
+      </div>
+
+      <!-- Homelamp Summary Strip -->
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:16px 4px 12px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Assalamu'alaikum, <span id="guru-name-label" class="font-editorial" style="font-size:18px;color:var(--accent-amber)">Ustadz</span></div>
+          <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;line-height:1.15;margin-top:2px" id="hero-kpi-hadir">0/0 Santri</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Setoran Terpilih</div>
+          <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;line-height:1.15;margin-top:2px;color:var(--accent-amber)" id="hero-kpi-setoran">0</div>
+        </div>
+      </div>
+
+      <!-- Homelamp Scene Preset Pills -->
+      <div class="mode-pills-bar">
+        <button type="button" class="mode-pill-btn active" data-preset="home" onclick="setSceneMood(this, 'home', null)">Ikhtisar</button>
+        <button type="button" class="mode-pill-btn" data-preset="mushalla" onclick="setSceneMood(this, 'mushalla', null)">Mushalla</button>
+        <button type="button" class="mode-pill-btn" data-preset="rooftop" onclick="setSceneMood(this, 'rooftop', null)">Rooftop</button>
+        <button type="button" class="mode-pill-btn" data-preset="daynight" onclick="toggleSceneDayNight(this)" id="btn-pill-daynight">Siang/Malam</button>
+      </div>
+    </section>
+
+    <!-- Filter Rombel & Tanggal Terpilih -->
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <div id="rombel-filter-bar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
+      <div class="hl-badge badge-warn" id="selected-date-badge">
+        <i class="fa-regular fa-calendar"></i>
+        <span>Hari Ini</span>
+      </div>
+    </div>
+
+    <!-- Alert Alfa 3x Berturut-turut -->
+    <div id="alert-alfa-wrap" style="display:none;margin-bottom:16px"></div>
+
+    <!-- BENTO GRID: Kehadiran Tick Gauge | Race to Target / Keterangan | Kalender -->
+    <section class="grid-bento grid-bento-3">
+      <!-- 1. Kehadiran Santri (Fairlead Goal 85% Radial Tick Gauge) -->
+      <div class="hl-card-obsidian" style="padding:20px;display:flex;flex-direction:column;justify-content:space-between">
+        <div id="attendance-tick-gauge"></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">
+          <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.22);border-radius:14px;padding:10px 6px;text-align:center">
+            <div style="font-size:18px;font-weight:800;color:#fbbf24" id="stat-sakit">0</div>
+            <div style="font-size:10.5px;font-weight:700;color:#a1a1aa">Sakit</div>
+          </div>
+          <div style="background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.22);border-radius:14px;padding:10px 6px;text-align:center">
+            <div style="font-size:18px;font-weight:800;color:#60a5fa" id="stat-izin">0</div>
+            <div style="font-size:10.5px;font-weight:700;color:#a1a1aa">Izin</div>
+          </div>
+          <div style="background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.22);border-radius:14px;padding:10px 6px;text-align:center">
+            <div style="font-size:18px;font-weight:800;color:#fb7185" id="stat-alfa">0</div>
+            <div style="font-size:10.5px;font-weight:700;color:#a1a1aa">Alfa</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Setoran Santri: Race to Target & Keterangan Ayat (Fairlead Style) -->
+      <div class="hl-card" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:15px;font-weight:800;letter-spacing:-0.01em">Race to Target</div>
+            <div style="font-size:12px;color:var(--text-secondary)" id="race-subtitle">Target 7 baris / pertemuan</div>
+          </div>
+          <div class="sub-tabs">
+            <button type="button" class="sub-tab-btn active" id="tab-btn-target" onclick="switchSetoranTab('target')">Target</button>
+            <button type="button" class="sub-tab-btn" id="tab-btn-ket" onclick="switchSetoranTab('keterangan')">Keterangan</button>
+          </div>
+        </div>
+
+        <div id="race-status-row" style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--text-muted);font-weight:600">
+          <span class="hl-badge badge-info" id="race-summary-badge">0 dari 0 capai target</span>
+          <span><span style="margin-right:14px">On Pace</span><span>Target</span></span>
+        </div>
+
+        <div id="setoran-content-area" style="flex:1;min-height:190px"></div>
+
+        <!-- Micro sparkline activity bar (Homelamp vibe) -->
+        <div style="padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;gap:12px">
+          <a href="setoran.html" class="hl-icon-btn" style="width:34px;height:34px;background:var(--text-primary);color:var(--bg-page);border:none" title="Input Setoran Baru">
+            <i class="fa-solid fa-plus" style="font-size:12px"></i>
+          </a>
+          <div class="spark-bars" id="dash-spark-bars" style="flex:1"></div>
+          <span class="hl-badge badge-warn" id="spark-date-pill">--</span>
+        </div>
+      </div>
+
+      <!-- 3. Kalender Bulanan Interaktif -->
+      <div class="hl-card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <button type="button" class="hl-icon-btn" style="width:32px;height:32px" onclick="changeCalMonth(-1)" title="Bulan Sebelumnya">
+            <i class="fa-solid fa-chevron-left" style="font-size:11px"></i>
+          </button>
+          <div style="font-size:14px;font-weight:800" id="cal-month-title">Desember 2026</div>
+          <button type="button" class="hl-icon-btn" style="width:32px;height:32px" onclick="changeCalMonth(1)" title="Bulan Berikutnya">
+            <i class="fa-solid fa-chevron-right" style="font-size:11px"></i>
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:10.5px;font-weight:700;color:var(--text-muted)">
+          <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+        </div>
+        <div id="cal-days-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px"></div>
+
+        <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:600;color:var(--text-muted)">
+          <span><span class="cal-dot" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>Ada data</span>
+          <button type="button" onclick="goToday()" style="border:none;background:none;color:var(--accent-blue-bright);font-weight:700;cursor:pointer;font-size:11.5px">Hari Ini</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pintasan Cepat -->
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+      <a href="absen.html" class="hl-btn-primary" style="text-decoration:none"><i class="fa-solid fa-clipboard-user"></i> Absen Hari Ini</a>
+      <a href="setoran.html" class="hl-btn-amber" style="text-decoration:none"><i class="fa-solid fa-book-quran"></i> Input Setoran</a>
+      <a href="rombel.html" class="hl-btn-ghost" style="text-decoration:none"><i class="fa-solid fa-layer-group"></i> Kelola Rombel</a>
+    </div>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/diorama.js"></script>
+  <script>
+    const STATE = {
+      user: null,
+      db: null,
+      pengaturan: { target_baris_harian: 7, target_juz_tahunan: 1 },
+      selectedDate: App.todayISO(),
+      selectedRombel: 'Semua',
+      setoranTab: 'target', // 'target' | 'keterangan'
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth()
+    };
+
+    function setSceneMood(btn, preset) {
+      document.querySelectorAll('.mode-pill-btn[data-preset="home"], .mode-pill-btn[data-preset="mushalla"], .mode-pill-btn[data-preset="rooftop"]').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (window.Diorama) window.Diorama.focusPreset(preset);
+      updateSceneBadge(preset);
+    }
+
+    function toggleSceneDayNight() {
+      App.toggleTheme();
+      updateSceneBadge();
+    }
+
+    function updateSceneBadge(preset) {
+      const modeText = App.getTheme() === 'light' ? 'Mode Siang' : 'Mode Malam';
+      const labelMap = { home: 'Mushalla & Rumah', mushalla: 'Ruang Shalat (Mushalla)', rooftop: 'Rooftop Santai' };
+      const pName = preset && labelMap[preset] ? labelMap[preset] : 'Mushalla & Rumah';
+      const el = document.getElementById('diorama-zone-label');
+      if (el) el.textContent = `${pName} • ${modeText}`;
+    }
+
+    window.addEventListener('mtgl:theme', () => updateSceneBadge());
+
+    function switchSetoranTab(tab) {
+      STATE.setoranTab = tab;
+      document.getElementById('tab-btn-target').classList.toggle('active', tab === 'target');
+      document.getElementById('tab-btn-ket').classList.toggle('active', tab === 'keterangan');
+      document.getElementById('race-status-row').style.display = tab === 'target' ? 'flex' : 'none';
+      renderSetoranSection();
+    }
+
+    function changeCalMonth(delta) {
+      STATE.calMonth += delta;
+      if (STATE.calMonth < 0) { STATE.calMonth = 11; STATE.calYear--; }
+      if (STATE.calMonth > 11) { STATE.calMonth = 0; STATE.calYear++; }
+      renderCalendar();
+    }
+
+    function selectDate(dateStr) {
+      STATE.selectedDate = dateStr;
+      renderAll();
+    }
+
+    function goToday() {
+      const now = new Date();
+      STATE.calYear = now.getFullYear();
+      STATE.calMonth = now.getMonth();
+      STATE.selectedDate = App.todayISO();
+      renderAll();
+    }
+
+    function selectRombel(id) {
+      STATE.selectedRombel = id;
+      renderAll();
+    }
+
+    function getMyRombels() {
+      return (STATE.db.rombel || []).filter(r => r.id_guru === STATE.user.id_user);
+    }
+
+    function getActiveContext() {
+      const myRombels = getMyRombels();
+      const filteredRombels = STATE.selectedRombel === 'Semua'
+        ? myRombels
+        : myRombels.filter(r => r.id_rombel === STATE.selectedRombel);
+      const activeRombelIds = filteredRombels.map(r => r.id_rombel);
+      const activeSantriIds = [...new Set((STATE.db.rombel_santri || [])
+        .filter(rs => activeRombelIds.includes(rs.id_rombel))
+        .map(rs => rs.id_santri))];
+      const activeSantri = (STATE.db.santri || [])
+        .filter(s => activeSantriIds.includes(s.id_santri) && s.status === 'Aktif');
+      return { myRombels, activeRombelIds, activeSantriIds, activeSantri };
+    }
+
+    function renderAll() {
+      const { myRombels, activeRombelIds, activeSantriIds, activeSantri } = getActiveContext();
+      const selDate = STATE.selectedDate;
+      const todayStr = App.todayISO();
+      const targetBaris = Number(STATE.pengaturan.target_baris_harian) || 7;
+
+      document.getElementById('guru-name-label').textContent = STATE.user.nama;
+      document.getElementById('selected-date-badge').innerHTML = `<i class="fa-regular fa-calendar"></i><span>${selDate === todayStr ? 'Hari Ini • ' : ''}${App.formatTanggalIndo(selDate)}</span>`;
+      document.getElementById('race-subtitle').textContent = `Target ${targetBaris} baris / pertemuan`;
+      document.getElementById('spark-date-pill').textContent = App.formatTanggalIndo(selDate);
+
+      // Rombel filter pills
+      const allMyIds = myRombels.map(r => r.id_rombel);
+      const allMySantriCount = [...new Set((STATE.db.rombel_santri || []).filter(rs => allMyIds.includes(rs.id_rombel)).map(rs => rs.id_santri))].length;
+      const bar = document.getElementById('rombel-filter-bar');
+      bar.innerHTML = `
+        <button type="button" class="filter-pill ${STATE.selectedRombel === 'Semua' ? 'active' : ''}" onclick="selectRombel('Semua')">Semua (${allMySantriCount})</button>
+        ${myRombels.map(r => {
+          const cnt = (STATE.db.rombel_santri || []).filter(rs => rs.id_rombel === r.id_rombel).length;
+          return `<button type="button" class="filter-pill ${STATE.selectedRombel === r.id_rombel ? 'active' : ''}" onclick="selectRombel('${r.id_rombel}')">${r.nama_rombel} (${cnt})</button>`;
+        }).join('')}
+      `;
+
+      // Kehadiran stats
+      const absToday = (STATE.db.absensi || []).filter(a => a.tanggal === selDate && activeRombelIds.includes(a.id_rombel));
+      const total = activeSantri.length;
+      const hadir = absToday.filter(a => a.status_hadir === 'H').length;
+      const sakit = absToday.filter(a => a.status_hadir === 'S').length;
+      const izin = absToday.filter(a => a.status_hadir === 'I').length;
+      const alfa = absToday.filter(a => a.status_hadir === 'A').length;
+      const pctHadir = total > 0 ? Math.round((hadir / total) * 100) : 0;
+
+      document.getElementById('hero-kpi-hadir').textContent = `${hadir}/${total} Santri`;
+      document.getElementById('stat-sakit').textContent = sakit;
+      document.getElementById('stat-izin').textContent = izin;
+      document.getElementById('stat-alfa').textContent = alfa;
+
+      App.renderTickGauge(document.getElementById('attendance-tick-gauge'), {
+        percent: pctHadir,
+        label: 'Kehadiran',
+        rightNote: `${total - hadir} belum hadir`,
+        subText: `${hadir} dari ${total} santri`
+      });
+
+      // Setoran count
+      const setoranDate = (STATE.db.setoran || []).filter(s => s.tanggal === selDate && activeSantriIds.includes(s.id_santri));
+      document.getElementById('hero-kpi-setoran').textContent = `${setoranDate.length} Setoran`;
+
+      // Alert Alfa 3x berturut-turut
+      const alertSantri = activeSantri.filter(s => App.getAlfaStreak(STATE.db.absensi, s.id_santri) >= 3);
+      const alertWrap = document.getElementById('alert-alfa-wrap');
+      if (alertSantri.length > 0) {
+        alertWrap.style.display = 'block';
+        alertWrap.innerHTML = `
+          <div class="hl-card" style="padding:16px 18px;border-color:rgba(244,63,94,0.35);background:var(--accent-rose-soft)">
+            <div style="font-size:12.5px;font-weight:800;color:#fb7185;margin-bottom:10px">
+              <i class="fa-solid fa-triangle-exclamation" style="margin-right:6px"></i>Perhatian: Santri Alfa 3x Berturut-turut
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">
+              ${alertSantri.map(s => `
+                <div class="hl-card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+                  <div>
+                    <div style="font-size:13px;font-weight:700">${s.nama_lengkap}</div>
+                    <div style="font-size:11px;font-weight:700;color:#fb7185">Alfa ${App.getAlfaStreak(STATE.db.absensi, s.id_santri)}x berturut</div>
+                  </div>
+                  ${s.no_wa_ortu ? `<a href="https://wa.me/${s.no_wa_ortu}?text=${encodeURIComponent("Assalamu'alaikum, menginfokan ananda " + s.nama_lengkap + " telah tidak hadir 3x berturut-turut di Mushalla Tahfizh Gratis Labuang.")}" target="_blank" class="hl-btn-primary" style="padding:7px 12px;font-size:11.5px;text-decoration:none;background:#10b981"><i class="fa-brands fa-whatsapp"></i> WA</a>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        alertWrap.style.display = 'none';
+      }
+
+      renderSetoranSection();
+      renderSparkBars(setoranDate);
+      renderCalendar();
+    }
+
+    function renderSetoranSection() {
+      const { activeSantriIds, activeSantri } = getActiveContext();
+      const selDate = STATE.selectedDate;
+      const targetBaris = Number(STATE.pengaturan.target_baris_harian) || 7;
+      const setoranDate = (STATE.db.setoran || []).filter(s => s.tanggal === selDate && activeSantriIds.includes(s.id_santri));
+      const area = document.getElementById('setoran-content-area');
+
+      if (STATE.setoranTab === 'target') {
+        // Group baris per santri on selected date
+        const map = {};
+        activeSantri.forEach(s => {
+          map[s.id_santri] = { santri: s, baris: 0 };
+        });
+        setoranDate.forEach(st => {
+          if (!map[st.id_santri]) {
+            const s = (STATE.db.santri || []).find(x => x.id_santri === st.id_santri);
+            if (!s) return;
+            map[st.id_santri] = { santri: s, baris: 0 };
+          }
+          map[st.id_santri].baris += Number(st.jumlah_baris) || 0;
+        });
+
+        const rows = Object.values(map)
+          .map(r => ({
+            ...r,
+            pct: Math.min(100, Math.round((r.baris / targetBaris) * 100))
+          }))
+          .sort((a, b) => b.pct - a.pct || b.baris - a.baris);
+
+        const doneCount = rows.filter(r => r.baris >= targetBaris).length;
+        document.getElementById('race-summary-badge').textContent = `${doneCount} dari ${rows.length} capai target`;
+
+        if (rows.length === 0) {
+          area.innerHTML = `<div style="text-align:center;padding:32px 12px;color:var(--text-muted);font-size:13px">Belum ada santri di rombel ini.</div>`;
+          return;
+        }
+
+        const totalTicks = 28;
+        area.innerHTML = rows.slice(0, 6).map((r, idx) => {
+          const filled = Math.round((r.pct / 100) * totalTicks);
+          const colorCls = r.pct >= 100 ? 'filled-done' : (r.pct >= 60 ? 'filled' : 'filled-amber');
+          let ticksHtml = '';
+          for (let i = 0; i < totalTicks; i++) {
+            ticksHtml += `<span class="race-tick ${i < filled ? colorCls : ''}" data-tick="${i}" data-target="${filled}"></span>`;
+          }
+          const leftPct = Math.max(4, Math.min(95, r.pct));
+          return `
+            <div class="race-row">
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;margin-bottom:4px">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                  <span style="color:var(--text-muted);font-weight:700;font-size:11px;width:14px">${idx + 1}</span>
+                  <span style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.santri.nama_lengkap}</span>
+                </div>
+                <span style="font-weight:800;font-variant-numeric:tabular-nums;color:${r.pct >= 100 ? '#10b981' : 'var(--text-secondary)'}">${r.pct}% <span style="font-size:11px;font-weight:600;color:var(--text-muted)">(${r.baris} brs)</span></span>
+              </div>
+              <div class="race-track">
+                <div class="race-pace-line" style="left:75%"></div>
+                <div class="race-finish-line"></div>
+                ${ticksHtml}
+                <div class="race-avatar" data-final-left="${leftPct}" style="left:4%;border-color:${r.pct >= 100 ? '#10b981' : (r.pct >= 60 ? '#3b82f6' : '#f59e0b')}">${App.getInitials(r.santri.nama_lengkap)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Trigger smooth motion sweep
+        requestAnimationFrame(() => {
+          area.querySelectorAll('.race-avatar').forEach(av => {
+            av.style.left = av.dataset.finalLeft + '%';
+          });
+        });
+      } else {
+        // Keterangan tab: Rincian Ziyadah & Murajaah hari tersebut (strip "-" bila kosong)
+        if (setoranDate.length === 0) {
+          area.innerHTML = `
+            <div style="text-align:center;padding:34px 14px;color:var(--text-muted);font-size:13px;background:var(--bg-card-subtle);border-radius:16px">
+              <i class="fa-regular fa-clipboard" style="font-size:24px;display:block;margin-bottom:8px;opacity:0.6"></i>
+              Belum ada rincian setoran pada ${App.formatTanggalIndo(selDate)}.
+            </div>
+          `;
+          return;
+        }
+        const grouped = {};
+        setoranDate.forEach(st => {
+          if (!grouped[st.id_santri]) {
+            const s = (STATE.db.santri || []).find(x => x.id_santri === st.id_santri);
+            grouped[st.id_santri] = { nama: s ? s.nama_lengkap : '-', ziyadah: [], murajaah: [] };
+          }
+          const txt = `${st.surah} ${st.ayat_awal}–${st.ayat_akhir} (${st.jumlah_baris} brs)`;
+          if (st.jenis === 'Ziyadah') grouped[st.id_santri].ziyadah.push(txt);
+          else grouped[st.id_santri].murajaah.push(txt);
+        });
+
+        area.innerHTML = `
+          <div class="hl-table-wrap">
+            <table class="hl-table">
+              <thead>
+                <tr>
+                  <th>Santri</th>
+                  <th>Ziyadah</th>
+                  <th>Murajaah</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${Object.values(grouped).map(g => `
+                  <tr>
+                    <td style="font-weight:700;white-space:nowrap">${g.nama}</td>
+                    <td style="font-size:12px;color:${g.ziyadah.length ? 'var(--text-primary)' : 'var(--text-muted)'}">${g.ziyadah.length ? g.ziyadah.join('<br>') : '—'}</td>
+                    <td style="font-size:12px;color:${g.murajaah.length ? 'var(--text-primary)' : 'var(--text-muted)'}">${g.murajaah.length ? g.murajaah.join('<br>') : '—'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    function renderSparkBars(setoranDate) {
+      const container = document.getElementById('dash-spark-bars');
+      if (!container) return;
+      const vals = [4, 7, 5, 9, 6, 8, 10, 7, 4, 8, 11, 6, 9, setoranDate.length * 2 + 2, 7, 5, 8, 6];
+      const max = Math.max(...vals, 1);
+      container.innerHTML = vals.map((v, i) => {
+        const pct = Math.max(20, Math.round((v / max) * 100));
+        const cls = i === 13 ? 'active-amber' : (i > 9 ? 'active-blue' : '');
+        return `<span class="spark-bar ${cls}" style="height:${pct}%"></span>`;
+      }).join('');
+    }
+
+    function renderCalendar() {
+      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      document.getElementById('cal-month-title').textContent = `${monthNames[STATE.calMonth]} ${STATE.calYear}`;
+
+      const { myRombels } = getActiveContext();
+      const myRombelIds = myRombels.map(r => r.id_rombel);
+      const mySantriIds = (STATE.db.rombel_santri || []).filter(rs => myRombelIds.includes(rs.id_rombel)).map(rs => rs.id_santri);
+
+      const activeDates = new Set();
+      (STATE.db.absensi || []).filter(a => myRombelIds.includes(a.id_rombel)).forEach(a => activeDates.add(a.tanggal));
+      (STATE.db.setoran || []).filter(s => mySantriIds.includes(s.id_santri)).forEach(s => activeDates.add(s.tanggal));
+
+      const firstDay = new Date(STATE.calYear, STATE.calMonth, 1).getDay();
+      const daysInMonth = new Date(STATE.calYear, STATE.calMonth + 1, 0).getDate();
+      const todayStr = App.todayISO();
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) html += '<div></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mStr = String(STATE.calMonth + 1).padStart(2, '0');
+        const dStr = String(d).padStart(2, '0');
+        const full = `${STATE.calYear}-${mStr}-${dStr}`;
+        const isSel = full === STATE.selectedDate;
+        const isTod = full === todayStr;
+        const hasData = activeDates.has(full);
+        html += `
+          <button type="button" class="cal-day-btn ${isSel ? 'is-selected' : (isTod ? 'is-today' : '')}" onclick="selectDate('${full}')">
+            <span>${d}</span>
+            ${hasData ? '<span class="cal-dot"></span>' : ''}
+          </button>
+        `;
+      }
+      document.getElementById('cal-days-grid').innerHTML = html;
+    }
+
+    // Boot
+    (async function init() {
+      STATE.user = App.requireAuth('guru');
+      if (!STATE.user) return;
+      App.mountShell({ activePage: 'dashboard', role: 'guru', showOrbitToggle: true });
+      if (window.Diorama) window.Diorama.init('diorama-container', App.getTheme());
+      updateSceneBadge('home');
+
+      App.showLoading('Memuat dashboard...');
+      try {
+        const res = await App.API.getInitialData(STATE.user);
+        App.hideLoading();
+        if (res && res.success) {
+          STATE.db = res.data;
+          STATE.pengaturan = App.parsePengaturan(res.data.pengaturan);
+          renderAll();
+        }
+      } catch (err) {
+        App.hideLoading();
+        App.showToast('Gagal memuat data: ' + err.message, 'error');
+      }
+    })();
+  </script>
+</body>
+</html>

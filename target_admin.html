@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pengaturan Target — Tahfizh Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <div style="max-width:480px;margin:0 auto">
+      <div style="margin-bottom:16px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--accent-amber);text-transform:uppercase;letter-spacing:0.08em">Administrator</div>
+        <h1 style="margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Pengaturan <span class="font-editorial" style="color:var(--text-secondary)">Target</span></h1>
+      </div>
+
+      <form class="hl-card" style="padding:24px;display:flex;flex-direction:column;gap:14px" onsubmit="saveTarget(event)">
+        <div>
+          <label class="hl-label" for="p-baris">Target Baris Harian / Pertemuan</label>
+          <input type="number" id="p-baris" class="hl-input" min="1" required value="7" style="font-weight:800;font-size:16px">
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px">Standar Mushaf 15 baris: 1 halaman = 15 baris.</div>
+        </div>
+        <div>
+          <label class="hl-label" for="p-juz">Target Juz Tahunan</label>
+          <input type="number" id="p-juz" class="hl-input" min="1" required value="1" style="font-weight:800;font-size:16px">
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:5px">1 Juz = 20 halaman (300 baris).</div>
+        </div>
+        <button type="submit" class="hl-btn-primary" style="width:100%;padding:13px;margin-top:6px">
+          <i class="fa-solid fa-floppy-disk"></i> Simpan Target Lembaga
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/app.js"></script>
+  <script>
+    async function saveTarget(e) {
+      e.preventDefault();
+      App.showLoading('Menyimpan target...');
+      const res = await App.API.savePengaturan(
+        document.getElementById('p-baris').value,
+        document.getElementById('p-juz').value
+      );
+      App.hideLoading();
+      if (res && res.success) App.showToast('Target hafalan diperbarui!');
+    }
+
+    (async function init() {
+      const user = App.requireAuth('admin');
+      if (!user) return;
+      App.mountShell({ activePage: 'target_admin', role: 'admin' });
+      const res = await App.API.getInitialData(user);
+      if (res && res.success) {
+        const p = App.parsePengaturan(res.data.pengaturan);
+        document.getElementById('p-baris').value = p.target_baris_harian || 7;
+        document.getElementById('p-juz').value = p.target_juz_tahunan || 1;
+      }
+    })();
+  </script>
+</body>
+</html>

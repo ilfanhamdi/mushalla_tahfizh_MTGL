@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Admin — Tahfizh Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <!-- Hero 3D Diorama -->
+    <section style="margin-bottom:20px">
+      <div class="diorama-stage" style="height:290px">
+        <div id="diorama-container" style="width:100%;height:100%"></div>
+        <div class="diorama-badge">
+          <span class="diorama-badge-dot"></span>
+          <span id="diorama-zone-label">Ringkasan Lembaga • Mode Malam</span>
+        </div>
+        <div class="diorama-hint"><i class="fa-solid fa-arrows-rotate" style="margin-right:4px"></i> Putar 260°</div>
+      </div>
+
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:16px 4px 12px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Panel <span class="font-editorial" style="font-size:18px;color:var(--accent-amber)">Administrator</span></div>
+          <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;margin-top:2px" id="adm-total-baris">0 Baris Ziyadah</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Konversi Halaman</div>
+          <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;margin-top:2px;color:var(--accent-amber)" id="adm-total-hal">0.0 Hal</div>
+        </div>
+      </div>
+
+      <div class="mode-pills-bar">
+        <button type="button" class="mode-pill-btn active" onclick="setPreset(this,'home')">Ikhtisar</button>
+        <button type="button" class="mode-pill-btn" onclick="setPreset(this,'mushalla')">Mushalla</button>
+        <button type="button" class="mode-pill-btn" onclick="setPreset(this,'rooftop')">Rooftop</button>
+        <button type="button" class="mode-pill-btn" onclick="App.toggleTheme()">Siang/Malam</button>
+      </div>
+    </section>
+
+    <!-- KPI Strip -->
+    <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:16px">
+      <div class="hl-card" style="padding:18px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase">Santri Aktif</div>
+        <div style="font-size:32px;font-weight:800;margin-top:4px" id="kpi-santri">0</div>
+      </div>
+      <div class="hl-card" style="padding:18px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase">Guru / Pengampu</div>
+        <div style="font-size:32px;font-weight:800;margin-top:4px;color:var(--accent-amber)" id="kpi-guru">0</div>
+      </div>
+      <div class="hl-card" style="padding:18px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase">Total Rombel</div>
+        <div style="font-size:32px;font-weight:800;margin-top:4px;color:var(--accent-blue-bright)" id="kpi-rombel">0</div>
+      </div>
+      <div class="hl-card" style="padding:18px;display:flex;flex-direction:column;justify-content:center;gap:8px">
+        <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--text-secondary)" id="status-labels">
+          <span>Aktif 0%</span><span>Cuti 0%</span><span>Lulus 0%</span>
+        </div>
+        <div style="display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--tick-inactive);gap:2px" id="status-bar"></div>
+      </div>
+    </section>
+
+    <!-- Bento Grid: Annual Gauge | Top Santri Race | Daftar Rombel -->
+    <section class="grid-bento grid-bento-3">
+      <div class="hl-card-obsidian" style="padding:20px;display:flex;flex-direction:column;justify-content:space-between">
+        <div id="admin-annual-gauge"></div>
+        <div style="font-size:11.5px;color:#71717a;text-align:center;margin-top:4px">Progres menuju target <span id="adm-target-juz">1</span> Juz / tahun</div>
+      </div>
+
+      <div class="hl-card" style="padding:20px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div>
+            <div style="font-size:15px;font-weight:800">Santri Teraktif</div>
+            <div style="font-size:12px;color:var(--text-secondary)">Peringkat total Ziyadah tertinggi</div>
+          </div>
+          <span class="hl-badge badge-info">Top 6</span>
+        </div>
+        <div id="admin-top-santri"></div>
+      </div>
+
+      <div class="hl-card" style="padding:20px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div style="font-size:15px;font-weight:800">Daftar Rombel</div>
+          <a href="rombel_admin.html" style="font-size:12px;font-weight:700;color:var(--accent-blue-bright);text-decoration:none">Kelola</a>
+        </div>
+        <div id="admin-rombel-list" style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/app.js"></script>
+  <script src="assets/diorama.js"></script>
+  <script>
+    function setPreset(btn, preset) {
+      document.querySelectorAll('.mode-pill-btn').forEach((b, i) => { if (i < 3) b.classList.remove('active'); });
+      btn.classList.add('active');
+      if (window.Diorama) window.Diorama.focusPreset(preset);
+    }
+
+    (async function init() {
+      const user = App.requireAuth('admin');
+      if (!user) return;
+      App.mountShell({ activePage: 'dashboard_admin', role: 'admin', showOrbitToggle: true });
+      if (window.Diorama) window.Diorama.init('diorama-container', App.getTheme());
+
+      App.showLoading('Memuat dashboard admin...');
+      const res = await App.API.getInitialData(user);
+      App.hideLoading();
+      if (!res || !res.success) return;
+
+      const db = res.data;
+      const pengaturan = App.parsePengaturan(db.pengaturan);
+      const santri = db.santri || [];
+      const santriAktif = santri.filter(s => s.status === 'Aktif');
+      const gurus = (db.users || []).filter(u => u.role === 'guru');
+      const totalBaris = (db.setoran || []).filter(s => s.jenis === 'Ziyadah').reduce((sum, x) => sum + (Number(x.jumlah_baris) || 0), 0);
+      const targetTahunan = santriAktif.length * 300 * (Number(pengaturan.target_juz_tahunan) || 1);
+      const pctTarget = targetTahunan > 0 ? Math.min(100, Math.round((totalBaris / targetTahunan) * 100)) : 0;
+
+      document.getElementById('adm-total-baris').textContent = `${totalBaris} Baris Ziyadah`;
+      document.getElementById('adm-total-hal').textContent = `${(totalBaris / 15).toFixed(1)} Hal`;
+      document.getElementById('kpi-santri').textContent = santriAktif.length;
+      document.getElementById('kpi-guru').textContent = gurus.length;
+      document.getElementById('kpi-rombel').textContent = (db.rombel || []).length;
+      document.getElementById('adm-target-juz').textContent = pengaturan.target_juz_tahunan || 1;
+
+      const totalAll = santri.length || 1;
+      const pAktif = Math.round((santriAktif.length / totalAll) * 100);
+      const pCuti = Math.round((santri.filter(s => s.status === 'Cuti').length / totalAll) * 100);
+      const pLulus = Math.round((santri.filter(s => s.status === 'Lulus').length / totalAll) * 100);
+      document.getElementById('status-labels').innerHTML = `<span>Aktif ${pAktif}%</span><span>Cuti ${pCuti}%</span><span>Lulus ${pLulus}%</span>`;
+      document.getElementById('status-bar').innerHTML = `
+        <div style="width:${pAktif}%;background:#3b82f6"></div>
+        <div style="width:${pCuti}%;background:#f59e0b"></div>
+        <div style="width:${pLulus}%;background:#10b981"></div>
+      `;
+
+      App.renderTickGauge(document.getElementById('admin-annual-gauge'), {
+        percent: pctTarget,
+        label: 'Target Tahunan',
+        rightNote: `${targetTahunan} brs target`,
+        subText: `${totalBaris} brs tercapai`
+      });
+
+      const ranked = santriAktif.map(s => ({
+        ...s,
+        baris: App.getTotalBarisZiyadah(db.setoran, s.id_santri)
+      })).sort((a, b) => b.baris - a.baris).slice(0, 6);
+      const maxB = Math.max(...ranked.map(r => r.baris), 1);
+
+      document.getElementById('admin-top-santri').innerHTML = ranked.map((s, idx) => {
+        const pct = Math.round((s.baris / maxB) * 100);
+        const ticks = 24;
+        const filled = Math.round((pct / 100) * ticks);
+        return `
+          <div class="race-row">
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px">
+              <span style="font-weight:700">${idx + 1}. ${s.nama_lengkap}</span>
+              <span style="font-weight:800;color:var(--accent-amber)">${s.baris} brs</span>
+            </div>
+            <div class="race-track">
+              ${Array.from({ length: ticks }, (_, i) => `<span class="race-tick ${i < filled ? (idx === 0 ? 'filled-amber' : 'filled') : ''}"></span>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('admin-rombel-list').innerHTML = (db.rombel || []).map(r => {
+        const g = (db.users || []).find(u => u.id_user === r.id_guru);
+        const cnt = (db.rombel_santri || []).filter(rs => rs.id_rombel === r.id_rombel).length;
+        return `
+          <div class="hl-card-subtle" style="padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div>
+              <div style="font-size:13px;font-weight:700">${r.nama_rombel}</div>
+              <div style="font-size:11px;color:var(--text-secondary)">${g ? g.nama : '-'}</div>
+            </div>
+            <span class="hl-badge badge-info">${cnt} Santri</span>
+          </div>
+        `;
+      }).join('');
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Absensi Cepat — Tahfizh Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <div style="max-width:760px;margin:0 auto">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+        <div>
+          <div style="font-size:11.5px;font-weight:700;color:var(--accent-amber);text-transform:uppercase;letter-spacing:0.08em">Presensi Pertemuan</div>
+          <h1 style="margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Absensi Cepat <span class="font-editorial" style="color:var(--text-secondary)">Harian</span></h1>
+        </div>
+        <input type="date" id="abs-tanggal" class="hl-input" style="width:auto;min-width:165px" onchange="renderList()">
+      </div>
+
+      <div id="rombel-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+
+      <div class="hl-card" style="padding:20px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+          <div style="font-size:13px;color:var(--text-secondary);font-weight:600">Default semua <b>Hadir (H)</b>. Ketuk status untuk mengubah.</div>
+          <span class="hl-badge badge-info" id="abs-count-badge">0 Santri</span>
+        </div>
+
+        <div id="abs-list" style="display:flex;flex-direction:column;gap:10px"></div>
+
+        <button type="button" onclick="submitAbsensi()" class="hl-btn-primary" style="width:100%;margin-top:20px;padding:14px">
+          <i class="fa-solid fa-check-double"></i> Simpan Absen Hari Ini
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const S = { user: null, db: null, activeRombelId: null };
+
+    function renderTabs() {
+      const myRombels = (S.db.rombel || []).filter(r => r.id_guru === S.user.id_user);
+      if (myRombels.length && !S.activeRombelId) S.activeRombelId = myRombels[0].id_rombel;
+      const el = document.getElementById('rombel-tabs');
+      if (!myRombels.length) {
+        el.innerHTML = '';
+        return;
+      }
+      el.innerHTML = myRombels.map(r => `
+        <button type="button" class="filter-pill ${S.activeRombelId === r.id_rombel ? 'active' : ''}" onclick="S.activeRombelId='${r.id_rombel}'; renderTabs(); renderList();">
+          ${r.nama_rombel}
+        </button>
+      `).join('');
+    }
+
+    function setBtnStatus(btn, status) {
+      const row = btn.closest('.abs-row');
+      row.querySelectorAll('.st-btn').forEach(b => {
+        b.style.background = 'var(--bg-card)';
+        b.style.color = 'var(--text-secondary)';
+        b.style.borderColor = 'var(--border-subtle)';
+        b.classList.remove('active-abs');
+      });
+      const colors = {
+        H: '#10b981',
+        S: '#f59e0b',
+        I: '#3b82f6',
+        A: '#f43f5e'
+      };
+      btn.style.background = colors[status];
+      btn.style.color = status === 'S' ? '#0a0a0c' : '#ffffff';
+      btn.style.borderColor = 'transparent';
+      btn.classList.add('active-abs');
+    }
+
+    function renderList() {
+      const tgl = document.getElementById('abs-tanggal').value;
+      const list = document.getElementById('abs-list');
+      if (!S.activeRombelId) {
+        list.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted)">Admin belum menugaskan rombel untuk Anda.</div>`;
+        return;
+      }
+      const memberIds = (S.db.rombel_santri || []).filter(rs => rs.id_rombel === S.activeRombelId).map(rs => rs.id_santri);
+      const members = (S.db.santri || []).filter(x => memberIds.includes(x.id_santri) && x.status === 'Aktif');
+      document.getElementById('abs-count-badge').textContent = `${members.length} Santri`;
+
+      if (!members.length) {
+        list.innerHTML = `<div style="text-align:center;padding:32px;color:var(--text-muted)">Belum ada santri aktif di rombel ini. Tambahkan di menu Rombel.</div>`;
+        return;
+      }
+
+      list.innerHTML = members.map(st => {
+        const existing = (S.db.absensi || []).find(a => a.id_santri === st.id_santri && a.id_rombel === S.activeRombelId && a.tanggal === tgl);
+        const current = existing ? existing.status_hadir : 'H';
+        return `
+          <div class="abs-row hl-card-subtle" data-santri="${st.id_santri}" data-rombel="${S.activeRombelId}" style="padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap">
+            <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
+              <div style="width:32px;height:32px;flex-shrink:0;border-radius:50%;background:var(--bg-elevated);border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">${App.getInitials(st.nama_lengkap)}</div>
+              <div style="font-size:13px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word">${st.nama_lengkap}</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0">
+              ${['H','S','I','A'].map(k => {
+                const active = k === current;
+                const colors = { H: '#10b981', S: '#f59e0b', I: '#3b82f6', A: '#f43f5e' };
+                return `<button type="button" class="st-btn ${active ? 'active-abs' : ''}" data-status="${k}" onclick="setBtnStatus(this,'${k}')"
+                  style="width:34px;height:34px;flex-shrink:0;border-radius:50%;border:1px solid ${active ? 'transparent' : 'var(--border-subtle)'};background:${active ? colors[k] : 'var(--bg-card)'};color:${active ? (k==='S'?'#0a0a0c':'#fff') : 'var(--text-secondary)'};font-weight:800;font-size:12px;cursor:pointer;transition:all 0.15s">${k}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function submitAbsensi() {
+      const tgl = document.getElementById('abs-tanggal').value;
+      const records = [];
+      document.querySelectorAll('.abs-row').forEach(row => {
+        const activeBtn = row.querySelector('.active-abs');
+        records.push({
+          id_santri: row.dataset.santri,
+          id_rombel: row.dataset.rombel,
+          tanggal: tgl,
+          status_hadir: activeBtn ? activeBtn.dataset.status : 'H'
+        });
+      });
+      if (!records.length) {
+        App.showToast('Tidak ada santri untuk diabsen.', 'error');
+        return;
+      }
+      App.showLoading('Menyimpan absensi...');
+      try {
+        const res = await App.API.saveAbsensiBulk(records);
+        App.hideLoading();
+        if (res && res.success) {
+          App.showToast('Absensi berhasil disimpan!');
+          const fresh = await App.API.getInitialData(S.user);
+          if (fresh && fresh.success) S.db = fresh.data;
+        } else App.showToast(res.message || 'Gagal menyimpan', 'error');
+      } catch (e) {
+        App.hideLoading();
+        App.showToast(e.message, 'error');
+      }
+    }
+
+    (async function init() {
+      S.user = App.requireAuth('guru');
+      if (!S.user) return;
+      App.mountShell({ activePage: 'absen', role: 'guru' });
+      document.getElementById('abs-tanggal').value = App.todayISO();
+      App.showLoading('Memuat data santri...');
+      const res = await App.API.getInitialData(S.user);
+      App.hideLoading();
+      if (res && res.success) {
+        S.db = res.data;
+        renderTabs();
+        renderList();
+      }
+    })();
+  </script>
+</body>
+</html>

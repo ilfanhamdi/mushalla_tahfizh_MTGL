@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rombel Saya — Tahfizh Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <div style="max-width:780px;margin:0 auto">
+      <div style="margin-bottom:16px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--accent-amber);text-transform:uppercase;letter-spacing:0.08em">Manajemen Kelas</div>
+        <h1 style="margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Rombel <span class="font-editorial" style="color:var(--text-secondary)">Saya</span></h1>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin:4px 0 0">Data induk santri tetap aman ketika dikeluarkan dari rombel saat pergantian tahun ajaran.</p>
+      </div>
+
+      <div id="rombel-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+
+      <div class="hl-card" style="padding:20px" id="rombel-panel"></div>
+    </div>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const S = { user: null, db: null, activeRombelId: null };
+
+    async function refresh() {
+      const res = await App.API.getInitialData(S.user);
+      if (res && res.success) {
+        S.db = res.data;
+        render();
+      }
+    }
+
+    function render() {
+      const myRombels = (S.db.rombel || []).filter(r => r.id_guru === S.user.id_user);
+      if (myRombels.length && (!S.activeRombelId || !myRombels.some(r => r.id_rombel === S.activeRombelId))) {
+        S.activeRombelId = myRombels[0].id_rombel;
+      }
+
+      document.getElementById('rombel-tabs').innerHTML = myRombels.map(r => {
+        const cnt = (S.db.rombel_santri || []).filter(rs => rs.id_rombel === r.id_rombel).length;
+        return `<button type="button" class="filter-pill ${S.activeRombelId === r.id_rombel ? 'active' : ''}" onclick="S.activeRombelId='${r.id_rombel}'; render();">${r.nama_rombel} (${cnt})</button>`;
+      }).join('');
+
+      const panel = document.getElementById('rombel-panel');
+      const activeRombel = myRombels.find(r => r.id_rombel === S.activeRombelId);
+      if (!activeRombel) {
+        panel.innerHTML = `<div style="text-align:center;padding:30px;color:var(--text-muted)">Admin belum menugaskan rombel untuk Anda.</div>`;
+        return;
+      }
+
+      const aktifSantri = (S.db.santri || []).filter(x => x.status === 'Aktif');
+      const memberIds = (S.db.rombel_santri || []).filter(rs => rs.id_rombel === activeRombel.id_rombel).map(rs => rs.id_santri);
+      const members = (S.db.santri || []).filter(x => memberIds.includes(x.id_santri));
+
+      panel.innerHTML = `
+        <form onsubmit="addSantri(event)" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+          <select id="rs-santri" class="hl-select" required style="flex:1;min-width:200px">
+            <option value="">+ Pilih santri aktif untuk dimasukkan ke ${activeRombel.nama_rombel}...</option>
+            ${aktifSantri.map(x => `<option value="${x.id_santri}">${x.nama_lengkap}</option>`).join('')}
+          </select>
+          <button type="submit" class="hl-btn-primary">Masukkan</button>
+        </form>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;cursor:pointer">
+            <input type="checkbox" id="chk-all" onchange="toggleAll(this)" style="width:16px;height:16px;accent-color:var(--accent-blue-bright)">
+            Pilih Semua (${members.length})
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="hl-btn-ghost" onclick="removeSelected('${activeRombel.id_rombel}')"><i class="fa-solid fa-user-minus"></i> Hapus Terpilih</button>
+            <button type="button" class="hl-btn-danger" onclick="clearAll('${activeRombel.id_rombel}','${activeRombel.nama_rombel}')"><i class="fa-solid fa-trash-can"></i> Kosongkan Rombel</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${members.length === 0
+            ? `<div style="text-align:center;padding:28px;color:var(--text-muted);background:var(--bg-card-subtle);border-radius:16px">Belum ada santri di rombel ini.</div>`
+            : members.map(m => `
+              <div class="hl-card-subtle" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+                <label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1">
+                  <input type="checkbox" class="chk-item" value="${m.id_santri}" style="width:16px;height:16px;accent-color:var(--accent-blue-bright)">
+                  <span style="font-weight:700;font-size:13.5px">${m.nama_lengkap}</span>
+                </label>
+                <button type="button" class="hl-btn-danger" style="padding:6px 12px" onclick="removeOne('${activeRombel.id_rombel}','${m.id_santri}','${m.nama_lengkap.replace(/'/g, "\\'")}')">
+                  <i class="fa-solid fa-xmark"></i> Hapus
+                </button>
+              </div>
+            `).join('')}
+        </div>
+      `;
+    }
+
+    function toggleAll(master) {
+      document.querySelectorAll('.chk-item').forEach(cb => cb.checked = master.checked);
+    }
+
+    async function addSantri(e) {
+      e.preventDefault();
+      const idSantri = document.getElementById('rs-santri').value;
+      if (!idSantri) return;
+      App.showLoading('Menambahkan santri...');
+      const res = await App.API.addSantriToRombel(S.activeRombelId, idSantri);
+      App.hideLoading();
+      if (res && res.success) { App.showToast('Santri ditambahkan ke rombel'); await refresh(); }
+      else App.showToast(res.message || 'Gagal', 'error');
+    }
+
+    async function removeOne(idRombel, idSantri, nama) {
+      if (!confirm(`Keluarkan "${nama}" dari rombel ini?`)) return;
+      App.showLoading('Mengeluarkan santri...');
+      const res = await App.API.removeSantriFromRombel(idRombel, idSantri);
+      App.hideLoading();
+      if (res && res.success) { App.showToast('Santri dikeluarkan'); await refresh(); }
+    }
+
+    async function removeSelected(idRombel) {
+      const ids = Array.from(document.querySelectorAll('.chk-item:checked')).map(c => c.value);
+      if (!ids.length) { App.showToast('Pilih minimal 1 santri.', 'error'); return; }
+      if (!confirm(`Keluarkan ${ids.length} santri terpilih dari rombel ini?`)) return;
+      App.showLoading('Mengeluarkan santri terpilih...');
+      const res = await App.API.removeSelectedSantriFromRombel(idRombel, ids);
+      App.hideLoading();
+      if (res && res.success) { App.showToast(`${ids.length} santri dikeluarkan`); await refresh(); }
+    }
+
+    async function clearAll(idRombel, nama) {
+      if (!confirm(`Kosongkan semua santri dari "${nama}"? Data master santri tetap aman.`)) return;
+      App.showLoading('Mengosongkan rombel...');
+      const res = await App.API.clearRombelSantri(idRombel);
+      App.hideLoading();
+      if (res && res.success) { App.showToast('Rombel dikosongkan'); await refresh(); }
+    }
+
+    (async function init() {
+      S.user = App.requireAuth('guru');
+      if (!S.user) return;
+      App.mountShell({ activePage: 'rombel', role: 'guru' });
+      App.showLoading('Memuat rombel...');
+      await refresh();
+      App.hideLoading();
+    })();
+  </script>
+</body>
+</html>

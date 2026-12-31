@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data Master Santri — Tahfizh Labuang</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="app-header"></div>
+
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px" class="no-print">
+      <div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--accent-amber);text-transform:uppercase;letter-spacing:0.08em">Administrator</div>
+        <h1 style="margin:2px 0 0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Data Master <span class="font-editorial" style="color:var(--text-secondary)">Santri</span></h1>
+        <p id="santri-count-info" style="font-size:12.5px;color:var(--text-secondary);margin:4px 0 0">Otomatis urut abjad A–Z</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="hl-btn-ghost" onclick="App.openModal('modal-import')"><i class="fa-solid fa-file-import"></i> Import</button>
+        <button type="button" class="hl-btn-ghost" onclick="exportCSV()"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+        <button type="button" class="hl-btn-ghost" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak PDF</button>
+        <button type="button" class="hl-btn-primary" onclick="openAdd()"><i class="fa-solid fa-plus"></i> Tambah Santri</button>
+      </div>
+    </div>
+
+    <div class="hl-card" style="padding:18px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" class="no-print">
+        <select id="f-tahun" class="hl-select" style="width:auto;min-width:140px" onchange="renderTable()"></select>
+        <select id="f-status" class="hl-select" style="width:auto;min-width:140px" onchange="renderTable()">
+          <option value="Semua">Semua Status</option>
+          <option value="Aktif">Aktif</option>
+          <option value="Cuti">Cuti</option>
+          <option value="Lulus">Lulus</option>
+          <option value="Berhenti">Berhenti</option>
+        </select>
+      </div>
+
+      <div class="hl-table-wrap">
+        <table class="hl-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Nama Lengkap</th>
+              <th>TTL</th>
+              <th>Nama Ayah</th>
+              <th>Nama Ibu</th>
+              <th>WhatsApp</th>
+              <th>Jml Hafalan</th>
+              <th>Juz</th>
+              <th>Thn Masuk</th>
+              <th>Status</th>
+              <th class="no-print" style="text-align:right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="santri-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah/Edit -->
+  <div id="modal-santri" class="hl-modal-backdrop no-print">
+    <div class="hl-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h3 id="modal-title" style="margin:0;font-size:18px;font-weight:800">Tambah Data Santri</h3>
+        <button type="button" class="hl-icon-btn" onclick="App.closeModal('modal-santri')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="saveSantri(event)" style="display:flex;flex-direction:column;gap:12px">
+        <input type="hidden" id="s-id">
+        <div>
+          <label class="hl-label">Nama Lengkap *</label>
+          <input type="text" id="s-nama" class="hl-input" required>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label class="hl-label">TTL</label><input type="text" id="s-ttl" class="hl-input" placeholder="Labuang, 10 Mei 2014"></div>
+          <div><label class="hl-label">Tahun Masuk *</label><input type="number" id="s-tahun" class="hl-input" required value="2026"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label class="hl-label">Nama Ayah</label><input type="text" id="s-ayah" class="hl-input"></div>
+          <div><label class="hl-label">Nama Ibu</label><input type="text" id="s-ibu" class="hl-input"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label class="hl-label">No. WhatsApp (628...)</label><input type="text" id="s-wa" class="hl-input" placeholder="6281234567890"></div>
+          <div>
+            <label class="hl-label">Status</label>
+            <select id="s-status" class="hl-select">
+              <option value="Aktif">Aktif</option><option value="Cuti">Cuti</option><option value="Lulus">Lulus</option><option value="Berhenti">Berhenti</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label class="hl-label">Jumlah Hafalan (Juz)</label><input type="text" id="s-juz" class="hl-input" placeholder="3"></div>
+          <div><label class="hl-label">Detail Juz</label><input type="text" id="s-detail-juz" class="hl-input" placeholder="30, 1, 2"></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:6px">
+          <button type="button" class="hl-btn-ghost" style="flex:1" onclick="App.closeModal('modal-santri')">Batal</button>
+          <button type="submit" class="hl-btn-primary" style="flex:1">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Import -->
+  <div id="modal-import" class="hl-modal-backdrop no-print">
+    <div class="hl-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">Import Excel / Word</h3>
+        <button type="button" class="hl-icon-btn" onclick="App.closeModal('modal-import')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="hl-card-subtle" style="padding:12px 14px;font-size:12px;color:var(--text-secondary);margin-bottom:14px">
+        Mendukung <b>.xlsx / .csv</b> (pencocokan otomatis berdasarkan header kolom) dan <b>.docx</b> (dipisah koma atau titik koma).
+      </div>
+      <label class="hl-card-subtle" style="display:block;border:2px dashed var(--border-strong);padding:26px;text-align:center;cursor:pointer;margin-bottom:12px">
+        <i class="fa-solid fa-cloud-arrow-up" style="font-size:32px;color:var(--accent-amber)"></i>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">Pilih file Excel / CSV / Word</div>
+        <div id="imp-name" style="font-size:11.5px;color:var(--text-muted);margin-top:4px">Belum ada file</div>
+        <input type="file" accept=".xlsx,.xls,.csv,.docx" style="display:none" onchange="handleImportFile(event)">
+      </label>
+      <div id="imp-info" style="display:none;margin-bottom:12px;font-size:12.5px;font-weight:700;color:#34d399"></div>
+      <div style="display:flex;gap:10px">
+        <button type="button" class="hl-btn-ghost" style="flex:1" onclick="App.closeModal('modal-import')">Tutup</button>
+        <button type="button" id="imp-btn" class="hl-btn-primary" style="flex:1" disabled onclick="confirmImport()">Simpan ke Database</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-bottom-nav"></div>
+
+  <script src="assets/app.js"></script>
+  <script>
+    const S = { user: null, db: null, pending: [] };
+
+    async function refresh() {
+      const res = await App.API.getInitialData(S.user);
+      if (res && res.success) {
+        S.db = res.data;
+        populateYears();
+        renderTable();
+      }
+    }
+
+    function populateYears() {
+      const years = [...new Set((S.db.santri || []).map(s => s.tahun_masuk).filter(Boolean))].sort().reverse();
+      const sel = document.getElementById('f-tahun');
+      const prev = sel.value || 'Semua';
+      sel.innerHTML = `<option value="Semua">Semua Tahun</option>` + years.map(y => `<option value="${y}">Tahun ${y}</option>`).join('');
+      sel.value = prev;
+    }
+
+    function renderTable() {
+      const th = document.getElementById('f-tahun').value || 'Semua';
+      const st = document.getElementById('f-status').value || 'Semua';
+      const rows = App.sortSantriAZ((S.db.santri || []).filter(s => {
+        return (th === 'Semua' || String(s.tahun_masuk) === String(th)) && (st === 'Semua' || s.status === st);
+      }));
+
+      document.getElementById('santri-count-info').textContent = `Menampilkan ${rows.length} dari ${(S.db.santri || []).length} santri (otomatis urut A–Z)`;
+      document.getElementById('santri-tbody').innerHTML = rows.map((s, i) => `
+        <tr>
+          <td style="color:var(--text-muted)">${i + 1}</td>
+          <td style="font-weight:700;white-space:nowrap">${s.nama_lengkap}</td>
+          <td style="font-size:12px;color:var(--text-secondary);white-space:nowrap">${s.ttl || '-'}</td>
+          <td>${s.nama_ayah || '-'}</td>
+          <td>${s.nama_ibu || '-'}</td>
+          <td>${s.no_wa_ortu ? `<a href="https://wa.me/${s.no_wa_ortu}" target="_blank" style="color:#34d399;text-decoration:none;font-weight:600">${s.no_wa_ortu}</a>` : '-'}</td>
+          <td style="font-weight:700;color:var(--accent-amber)">${s.jumlah_hafalan ? s.jumlah_hafalan + ' Juz' : '-'}</td>
+          <td style="font-size:12px">${s.detail_juz || '-'}</td>
+          <td>${s.tahun_masuk}</td>
+          <td><span class="hl-badge ${s.status === 'Aktif' ? 'badge-ok' : (s.status === 'Lulus' ? 'badge-info' : 'badge-warn')}">${s.status}</span></td>
+          <td class="no-print" style="text-align:right;white-space:nowrap">
+            <button type="button" class="hl-icon-btn" style="width:32px;height:32px" onclick='openEdit(${JSON.stringify(s).replace(/'/g,"&#39;")})'><i class="fa-solid fa-pen" style="font-size:11px"></i></button>
+            <button type="button" class="hl-icon-btn" style="width:32px;height:32px;color:#fb7185" onclick="delSantri('${s.id_santri}')"><i class="fa-solid fa-trash" style="font-size:11px"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAdd() {
+      document.getElementById('modal-title').textContent = 'Tambah Data Santri';
+      document.getElementById('s-id').value = '';
+      ['s-nama','s-ttl','s-ayah','s-ibu','s-wa','s-juz','s-detail-juz'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('s-tahun').value = new Date().getFullYear();
+      document.getElementById('s-status').value = 'Aktif';
+      App.openModal('modal-santri');
+    }
+
+    function openEdit(s) {
+      document.getElementById('modal-title').textContent = 'Edit Data Santri';
+      document.getElementById('s-id').value = s.id_santri || '';
+      document.getElementById('s-nama').value = s.nama_lengkap || '';
+      document.getElementById('s-ttl').value = s.ttl || '';
+      document.getElementById('s-ayah').value = s.nama_ayah || '';
+      document.getElementById('s-ibu').value = s.nama_ibu || '';
+      document.getElementById('s-wa').value = s.no_wa_ortu || '';
+      document.getElementById('s-juz').value = s.jumlah_hafalan || '';
+      document.getElementById('s-detail-juz').value = s.detail_juz || '';
+      document.getElementById('s-tahun').value = s.tahun_masuk || new Date().getFullYear();
+      document.getElementById('s-status').value = s.status || 'Aktif';
+      App.openModal('modal-santri');
+    }
+
+    async function saveSantri(e) {
+      e.preventDefault();
+      const payload = {
+        id_santri: document.getElementById('s-id').value,
+        nama_lengkap: document.getElementById('s-nama').value.trim(),
+        ttl: document.getElementById('s-ttl').value.trim(),
+        nama_ayah: document.getElementById('s-ayah').value.trim(),
+        nama_ibu: document.getElementById('s-ibu').value.trim(),
+        no_wa_ortu: document.getElementById('s-wa').value.trim(),
+        jumlah_hafalan: document.getElementById('s-juz').value.trim(),
+        detail_juz: document.getElementById('s-detail-juz').value.trim(),
+        tahun_masuk: document.getElementById('s-tahun').value.trim(),
+        status: document.getElementById('s-status').value
+      };
+      App.showLoading('Menyimpan data santri...');
+      const res = await App.API.saveSantri(payload);
+      App.hideLoading();
+      if (res && res.success) {
+        App.closeModal('modal-santri');
+        App.showToast('Data santri tersimpan!');
+        await refresh();
+      } else App.showToast(res.message || 'Gagal', 'error');
+    }
+
+    async function delSantri(id) {
+      if (!confirm('Hapus santri ini dari Data Master?')) return;
+      App.showLoading('Menghapus...');
+      await App.API.deleteSantri(id);
+      App.hideLoading();
+      App.showToast('Santri dihapus');
+      await refresh();
+    }
+
+    function exportCSV() {
+      const headers = ['id_santri','nama_lengkap','ttl','nama_ayah','nama_ibu','no_wa_ortu','jumlah_hafalan','detail_juz','tahun_masuk','status'];
+      const sorted = App.sortSantriAZ(S.db.santri || []);
+      const csv = [headers.join(','), ...sorted.map(s => headers.map(h => `"${String(s[h] || '').replace(/"/g,'""')}"`).join(','))].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'data_santri_labuang.csv';
+      a.click();
+    }
+
+    function handleImportFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('imp-name').textContent = file.name;
+      const ext = file.name.split('.').pop().toLowerCase();
+      S.pending = [];
+      const reader = new FileReader();
+      if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+        reader.onload = ev => {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+          S.pending = rows.map(r => {
+            const keys = Object.keys(r);
+            const g = arr => {
+              for (const c of arr) {
+                const k = keys.find(x => x.trim().toLowerCase() === c.toLowerCase());
+                if (k !== undefined && r[k] !== '') return String(r[k]).trim();
+              }
+              return '';
+            };
+            const nama = g(['nama_lengkap','Nama Lengkap','nama','Nama']);
+            if (!nama) return null;
+            return {
+              nama_lengkap: nama,
+              ttl: g(['ttl','TTL']),
+              nama_ayah: g(['nama_ayah','Nama Ayah','Ayah']),
+              nama_ibu: g(['nama_ibu','Nama Ibu','Ibu']),
+              no_wa_ortu: g(['no_wa_ortu','No WA','WhatsApp','WA']),
+              jumlah_hafalan: g(['jumlah_hafalan','Jumlah Hafalan']),
+              detail_juz: g(['detail_juz','Juz','juz_berapa_saja']),
+              tahun_masuk: g(['tahun_masuk','Tahun Masuk']) || String(new Date().getFullYear()),
+              status: g(['status','Status']) || 'Aktif'
+            };
+          }).filter(Boolean);
+          showImpPreview();
+        };
+        reader.readAsArrayBuffer(file);
+      } else if (ext === 'docx') {
+        reader.onload = ev => {
+          mammoth.extractRawText({ arrayBuffer: ev.target.result }).then(res => {
+            const lines = res.value.split('\n').map(l => l.trim()).filter(Boolean);
+            S.pending = lines.map(line => {
+              const p = line.split(/[;,]/).map(x => x.trim());
+              if (!p[0] || p[0].toLowerCase() === 'nama_lengkap') return null;
+              return { nama_lengkap: p[0], ttl: p[1]||'', nama_ayah: p[2]||'', nama_ibu: p[3]||'', no_wa_ortu: p[4]||'', jumlah_hafalan: p[5]||'', detail_juz: p[6]||'', tahun_masuk: p[7]||String(new Date().getFullYear()), status: p[8]||'Aktif' };
+            }).filter(Boolean);
+            showImpPreview();
+          });
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    function showImpPreview() {
+      const info = document.getElementById('imp-info');
+      info.style.display = 'block';
+      info.textContent = `Ditemukan ${S.pending.length} data santri siap diimpor.`;
+      document.getElementById('imp-btn').disabled = !S.pending.length;
+    }
+
+    async function confirmImport() {
+      if (!S.pending.length) return;
+      App.showLoading('Mengimpor santri...');
+      const res = await App.API.bulkImportSantri(S.pending);
+      App.hideLoading();
+      if (res && res.success) {
+        App.closeModal('modal-import');
+        App.showToast(`Berhasil mengimpor ${res.count} santri!`);
+        S.pending = [];
+        await refresh();
+      }
+    }
+
+    (async function init() {
+      S.user = App.requireAuth('admin');
+      if (!S.user) return;
+      App.mountShell({ activePage: 'santri_admin', role: 'admin' });
+      App.showLoading('Memuat data santri...');
+      await refresh();
+      App.hideLoading();
+    })();
+  </script>
+</body>
+</html>
